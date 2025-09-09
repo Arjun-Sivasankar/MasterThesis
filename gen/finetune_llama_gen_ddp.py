@@ -567,7 +567,7 @@ class DetailedEvalCallback(TrainerCallback):
         self._epoch_t0 = time.time()
         self.epoch_start_time = datetime.datetime.now()
         self.current_epoch = getattr(state, 'epoch', 0)
-        rank0_print(f"=== Starting epoch {self.current_epoch:.1f} ===")
+        rank0_print(f"=== Starting epoch {self.current_epoch + 1:.1f} ===")
 
     def on_log(self, args, state, control, logs=None, **kwargs):
         if logs is None or not is_main_process(): return
