@@ -379,6 +379,10 @@ def load_lm_and_tokenizer(model_name):
     else:
         dtype = torch.float32
 
+    print('-'*80)
+    print("Loading model and tokenizer...")
+    print(f"Using model: {model_name} with dtype={dtype}")
+
     tok = AutoTokenizer.from_pretrained(model_name, use_fast=True)
     if tok.pad_token is None: tok.pad_token = tok.eos_token
     tok.padding_side = "right"
@@ -738,7 +742,7 @@ def show_test_predictions(df: pd.DataFrame, preds: List[List[str]],
         rank0_print(f"- FALSE POSITIVES ({len(extra)}):", " ".join(extra) if extra else "(none)")
         rank0_print(f"- PARENT MATCHES ({len(parent_matches)}):", " ".join(parent_matches) if parent_matches else "(none)")
 
-# ---- TrainingArguments builder (prefers eval_strategy) ----
+# ---- TrainingArguments builder ----
 def make_training_args(args, RUN_DIR):
     TA = TrainingArguments
     sig = inspect.signature(TA.__init__).parameters

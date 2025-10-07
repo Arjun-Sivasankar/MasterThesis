@@ -42,6 +42,7 @@ SCRIPT="gen/TextGen/finetune_textgen.py"
 
 # --- 6) Run training ---
 start=$(date +%s)
+echo "[INFO] Job started at $(date)"
 
 echo "[INFO] Running script: $SCRIPT"
 echo "[INFO] Starting ICD-9 finetuning (Text-Gen Diagnosis) ...."
