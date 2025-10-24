@@ -6,9 +6,9 @@ TextGen with KG hints in the prompt (adapter-only), evaluated RAW vs KG.
 
 Pipeline:
 1) Build two prompts per row:
-   - RAW:   [VISIT]+structured+NOTES + [TASK/FORMAT/OUTPUT]
-   - KG  :  same + [KG HINTS] (visit evidence → CUIs → 0/1/2-hop → candidate ICD-9),
-            all under a token budget so it fits within total_input_budget - assistant_reserve.
+   - RAW : [VISIT]+structured+NOTES + [TASK/FORMAT/OUTPUT]
+   - KG  : same + [KG HINTS] (visit evidence → CUIs → 0/1/2-hop → candidate ICD-9),
+           all under a token budget so it fits within total_input_budget - assistant_reserve.
 2) Generate free-text diagnoses for RAW and KG with identical decoding.
 3) Extract lines AFTER [OUTPUT] and treat them as free-text terms.
 4) Map terms → ICD-9 via your ICDMapper.
@@ -168,112 +168,102 @@ def trim_to_token_budget(tok, text: str, max_tokens: int) -> str:
             hi = mid - 1
     return best
 
-# ------------------------------- KG plumbing -------------------------------
-def build_visit_evidence_cuis(row: pd.Series,
-                              icd9_proc_map: Dict[str, List[str]],
-                              loinc_map: Dict[str, List[str]],
-                              atc_map: Dict[str, List[str]]) -> Tuple[Set[str], Dict[str, List[str]]]:
-    """Use 'pro_code' (ICD9-Proc), 'lab_test' (LOINC), and 'ndc' (ATC) to collect evidence CUIs."""
-    ev = set()
-    evid_raw = {"PROC": [], "LOINC": [], "ATC": []}
+# ------------------------------- Evidence helpers -------------------------------
+def _strip(x: str) -> str:
+    return str(x).strip().upper()
 
-    for c in to_list(row.get("pro_code", [])):
-        evid_raw["PROC"].append(c)
-        ev.update(icd9_proc_map.get(format_icd9(c), []))
+def format_icd9_proc(code: str) -> str:
+    """
+    Normalize ICD-9-CM procedure codes.
 
-    for c in to_list(row.get("lab_test", [])):
-        evid_raw["LOINC"].append(c)
-        ev.update(loinc_map.get(str(c).strip().upper(), []))
+    Examples:
+      "PRO_5491"  -> "54.91"
+      "pro-549"   -> "54.9"
+      "54.91"     -> "54.91"
+      "PRO_54"    -> "54"
+    """
+    s = str(code).strip().upper()
 
-    # ATC is stored in 'ndc' column in your dataset
+    # remove common "PRO_" prefix variants
+    s = re.sub(r'^PRO[\s_:\-]*', '', s)
+
+    # keep only digits and dots
+    s = re.sub(r'[^0-9\.]', '', s)
+
+    # if already dotted, lightly validate and return
+    if '.' in s:
+        # ensure at least two digits before the dot; leave rest as-is
+        m = re.match(r'^(\d{2,})\.(\d+)$', s)
+        if m:
+            left, right = m.groups()
+            # clamp right side to at most 2 digits for ICD-9-Proc convention
+            return f"{left[:2]}.{right[:2]}"
+        # if it's something like "5.4" -> pad/normalize to "54" or "54.x"
+        s = re.sub(r'\.', '', s)  # fall through to re-dot logic
+
+    # re-dot after first two digits
+    digits = re.sub(r'\D', '', s)
+    if len(digits) <= 2:
+        return digits  # e.g., "54"
+    # up to two digits after the dot (ICD-9-Proc usually 2.xx)
+    return f"{digits[:2]}.{digits[2:4]}"
+
+def visit_evidence_cuis(row: pd.Series,
+                        icd9_proc_map: Dict[str, List[str]],
+                        loinc_map: Dict[str, List[str]],
+                        atc_map: Dict[str, List[str]]) -> Tuple[Dict[str, List[str]], Set[str]]:
+    """
+    Returns:
+      src2cuis: { "ATC:XXX": [...], "LNC:YYY":[...], "PROC:12.34":[...] }
+      ev_union: set(CUIs)
+    Notes:
+      - ATC comes from 'ndc' column in your dataset (already ATC codes).
+      - LOINC from 'lab_test'.
+      - ICD-9 PROC from 'pro_code'.
+    """
+    src2cuis: Dict[str, List[str]] = {}
+    ev_union: Set[str] = set()
+
+    # ATC via 'ndc'
     for c in to_list(row.get("ndc", [])):
-        evid_raw["ATC"].append(c)
-        ev.update(atc_map.get(str(c).strip().upper(), []))
+        key = _strip(c)
+        if not key:
+            continue
+        cuis = atc_map.get(key, [])
+        if cuis:
+            src2cuis[f"ATC:{key}"] = cuis
+            ev_union.update(cuis)
 
-    return ev, evid_raw
+    # LOINC
+    for c in to_list(row.get("lab_test", [])):
+        key = _strip(c)
+        if not key:
+            continue
+        cuis = loinc_map.get(key, [])
+        if cuis:
+            src2cuis[f"LNC:{key}"] = cuis
+            ev_union.update(cuis)
 
-def expand_cuis(G: nx.DiGraph,
-                seeds: Set[str],
-                hop: int,
-                rel_whitelist: Set[str] = None,
-                rela_whitelist: Set[str] = None) -> Set[str]:
-    if hop <= 0 or not seeds or G is None:
-        return set(seeds)
-    frontier = set(seeds); visited = set(seeds)
-    for _ in range(hop):
-        nxt=set()
-        for u in frontier:
-            if u not in G: continue
-            for v in G.successors(u):
-                d = G[u][v]
-                rel  = (d.get("rel")  or "").strip()
-                rela = (d.get("rela") or "").strip()
-                if rel_whitelist  and rel  not in rel_whitelist:   continue
-                if rela_whitelist and rela not in rela_whitelist:   continue
-                if v not in visited: nxt.add(v)
-        visited |= nxt
-        frontier = nxt
-        if not frontier: break
-    return visited
+    # ICD-9 PROC
+    for c in to_list(row.get("pro_code", [])):
+        cc = format_icd9_proc(c)
+        if not cc:
+            continue
+        cuis = icd9_proc_map.get(cc, [])
+        if cuis:
+            src2cuis[f"PROC:{cc}"] = cuis
+            ev_union.update(cuis)
 
-def allowed_icd9_from_cuis(dx_map: Dict[str, List[str]], bag_cuis: Set[str]) -> List[str]:
-    if not bag_cuis: return []
-    allowed=[]
-    for code, cuis in dx_map.items():
-        if bag_cuis.intersection(cuis):
-            c = format_icd9(code)
-            if is_valid_icd9(c): allowed.append(c)
-    return sorted(set(allowed))
+    return src2cuis, ev_union
 
-def build_kg_hints_text(allowed_codes: List[str],
-                        evid_raw: Dict[str, List[str]],
-                        tok,
-                        kg_soft_budget: int,
-                        neighbors_block: str = None) -> str:
-    """
-    Build the textual KG hints block under a soft token budget.
-    We include evidence sources and candidate ICD-9 codes (context only).
-    If `neighbors_block` is provided (pre-rendered edges text), try to include it too.
-    """
-    if kg_soft_budget <= 0: return ""
-    lines = ["[KG HINTS]"]
-    if evid_raw.get("ATC"):   lines.append("EVIDENCE ATC: "   + " ".join(evid_raw["ATC"][:10]))
-    if evid_raw.get("PROC"):  lines.append("EVIDENCE PROC: "  + " ".join(evid_raw["PROC"][:10]))
-    if evid_raw.get("LOINC"): lines.append("EVIDENCE LOINC: " + " ".join(evid_raw["LOINC"][:10]))
-
-    head = "\n".join(lines)
-    body = ""
-
-    # Try to include a few neighbor lines if given (already formatted)
-    if neighbors_block:
-        tmp = head + "\n" + neighbors_block
-        if count_tokens(tok, tmp) <= kg_soft_budget:
-            head = tmp
-
-    # Candidate ICD-9 codes (context only)
-    body_head = head + ("\nCANDIDATE ICD9 (context only):\n")
-    kept=[]
-    for c in allowed_codes:
-        trial = body_head + " ".join(kept + [c])
-        if count_tokens(tok, trial) <= kg_soft_budget:
-            kept.append(c)
-        else:
-            break
-
-    if kept:
-        text = body_head + " ".join(kept)
-    else:
-        # if even header exceeds budget, trim header
-        text = trim_to_token_budget(tok, head, kg_soft_budget)
-    return text
-
+# ------------------------------- KG plumbing (neighbors + allowed codes) -------------------------------
 def render_neighbors_block(G: nx.DiGraph,
                            ev_cuis: Set[str],
                            hop: int,
                            rel_whitelist: Set[str] = None,
                            rela_whitelist: Set[str] = None,
                            max_neighbors_show: int = 24) -> Tuple[Set[str], str]:
-    """Return (expanded_cuis, neighbor_text_block) with 'u [name] --rel--> v [name]' lines."""
+    """Return (expanded_cuis, neighbor_text_block) with 'u [name] --rel/rela--> v [name]' lines."""
     if hop <= 0 or not ev_cuis:
         return set(ev_cuis), ""
     seen=set(ev_cuis); frontier=set(ev_cuis); edges=[]
@@ -291,17 +281,100 @@ def render_neighbors_block(G: nx.DiGraph,
                 if len(edges) < max_neighbors_show:
                     nmu = G.nodes[u].get("name","Unknown") if u in G else "Unknown"
                     nmv = G.nodes[v].get("name","Unknown") if v in G else "Unknown"
-                    edges.append(f"- {u} [{nmu}] --{(rela if rela else rel)}--> {v} [{nmv}]")
+                    label = (rela if rela else rel)
+                    edges.append(f"- {u} [{nmu}] --{label}--> {v} [{nmv}]")
                 nxt.add(v)
         nxt -= seen
         seen |= nxt
         frontier = nxt
         if not frontier: break
     if edges:
-        block = "Neighbors within %d hop(s):\n" % hop
-        block += "\n".join(edges)
+        block = f"Neighbors within {hop} hop(s):\n" + "\n".join(edges)
         return seen, block
     return seen, ""
+
+def allowed_icd9_from_cuis(dx_map: Dict[str, List[str]], bag_cuis: Set[str]) -> List[str]:
+    """Return ICD-9 diagnoses whose CUI list intersects bag_cuis (sorted)."""
+    if not bag_cuis: return []
+    allowed=[]
+    for code, cuis in dx_map.items():
+        if bag_cuis.intersection(cuis):
+            c = format_icd9(code)
+            if is_valid_icd9(c): allowed.append(c)
+    return sorted(set(allowed))
+
+def build_kg_hints_text(allowed_codes: List[str],
+                        src2cuis: Dict[str, List[str]],
+                        tok,
+                        kg_soft_budget: int,
+                        neighbors_block: str = None) -> str:
+    """
+    Compose [KG HINTS] with:
+      • Evidence lines: each source → its CUIs (budgeted)
+      • Optional neighbors block (already formatted)
+      • Candidate ICD-9 list (context only)
+    All clamped to kg_soft_budget tokens.
+    """
+    if kg_soft_budget <= 0:
+        return ""
+
+    sections = ["[KG HINTS]"]
+
+    # Evidence CUIs (compact, budget-aware)
+    if src2cuis:
+        sections.append("Evidence CUIs linked from visit data:")
+        def _sort_key(k: str):
+            if k.startswith("ATC:"):  return (0, k)
+            if k.startswith("PROC:"): return (1, k)
+            if k.startswith("LNC:"):  return (2, k)
+            return (3, k)
+        for src in sorted(src2cuis.keys(), key=_sort_key):
+            cuis = list(dict.fromkeys([str(x) for x in src2cuis[src]]))  # de-dup keep order
+            head = "\n".join(sections) + "\n- " + src + " -> "
+            kept = []
+            for cu in cuis:
+                trial = head + " ".join(kept + [cu])
+                if count_tokens(tok, trial) <= kg_soft_budget:
+                    kept.append(cu)
+                else:
+                    break
+            if kept:
+                sections.append(f"- {src} -> " + " ".join(kept))
+            else:
+                trial_line = head.strip()
+                if count_tokens(tok, trial_line) <= kg_soft_budget:
+                    sections.append(f"- {src} ->")
+                else:
+                    break
+
+    hint_so_far = "\n".join(sections)
+
+    # Try to include neighbors block
+    if neighbors_block:
+        trial = hint_so_far + "\n" + neighbors_block
+        if count_tokens(tok, trial) <= kg_soft_budget:
+            hint_so_far = trial
+        else:
+            nb_trim = trim_to_token_budget(tok, neighbors_block, max(0, kg_soft_budget - count_tokens(tok, hint_so_far) - 4))
+            trial2 = hint_so_far + ("\n" + nb_trim if nb_trim else "")
+            if count_tokens(tok, trial2) <= kg_soft_budget:
+                hint_so_far = trial2
+
+    # Candidate ICD-9 list (context only)
+    cand_head = hint_so_far + ("\nCANDIDATE ICD9 (context only):\n")
+    kept_codes = []
+    for c in allowed_codes:
+        trial = cand_head + " ".join(kept_codes + [c])
+        if count_tokens(tok, trial) <= kg_soft_budget:
+            kept_codes.append(c)
+        else:
+            break
+
+    if kept_codes:
+        return cand_head + " ".join(kept_codes)
+
+    # If we couldn't fit any candidates, return what we have under budget
+    return trim_to_token_budget(tok, hint_so_far, kg_soft_budget)
 
 # ------------------------------- Prompt builders -------------------------------
 def build_tail(N_max_terms:int) -> str:
@@ -383,20 +456,15 @@ def generate_texts(model, tok, prompts: List[str], max_len: int, gen_kwargs: dic
     device = device or (model.device if hasattr(model, "device") else torch.device("cuda" if torch.cuda.is_available() else "cpu"))
     outs = []
     bs = max(1, int(batch_size))
+    tok.padding_side = "left"  # ensure left padding for decoder-only
     for i in range(0, len(prompts), bs):
         batch = prompts[i:i+bs]
         enc = tok(batch, return_tensors="pt", padding=True, truncation=True,
                   max_length=max_len, add_special_tokens=False)
-        # left-pad for decoder-only
-        tok.padding_side = "left"
         for k in enc:
             enc[k] = enc[k].to(device)
         gen = model.generate(**enc, **{k:v for k,v in gen_kwargs.items() if v is not None})
-        # slice off input ids if model returns concatenated
-        if gen.shape[1] >= enc["input_ids"].shape[1]:
-            dec = tok.batch_decode(gen, skip_special_tokens=False)
-        else:
-            dec = tok.batch_decode(gen, skip_special_tokens=False)
+        dec = tok.batch_decode(gen, skip_special_tokens=False)
         outs.extend(dec)
     return outs
 
@@ -430,6 +498,7 @@ def main():
     ap.add_argument("--assistant_reserve",  type=int, default=128)
     ap.add_argument("--notes_soft_budget",  type=int, default=2718)
     ap.add_argument("--kg_soft_budget",     type=int, default=226)
+    ap.add_argument("--max_neighbors_show", type=int, default=24)
 
     # decoding
     ap.add_argument("--gen_max_new", type=int, default=128)
@@ -473,7 +542,6 @@ def main():
     ap.add_argument("--hop", type=int, default=1, choices=[0,1,2])
     ap.add_argument("--rel_whitelist",  default="")
     ap.add_argument("--rela_whitelist", default="")
-    ap.add_argument("--max_neighbors_show", type=int, default=24)
 
     # distributed
     ap.add_argument("--distributed", action="store_true")
@@ -549,11 +617,14 @@ def main():
     rela_w = {s.strip() for s in args.rela_whitelist.split(",") if s.strip()} or None
 
     # ---------------- build prompts (RAW & KG), token-budgeted ----------------
+    print("Building RAW & KG prompts...")
     raw_prompts=[]; kg_prompts=[]; dbg_rows=[]
     max_prompt = max(1, args.total_input_budget - args.assistant_reserve)
 
     for i, row in test_df.iterrows():
-        ev_cuis, evid_raw = build_visit_evidence_cuis(row, icd9_proc_map, loinc_map, atc_map)
+        # evidence → CUIs (per-source) and union set
+        src2cuis, ev_cuis = visit_evidence_cuis(row, icd9_proc_map, loinc_map, atc_map)
+        # neighbors & expansion
         expanded_cuis, neighbors_block = render_neighbors_block(
             KG, ev_cuis, hop=args.hop,
             rel_whitelist=rel_w, rela_whitelist=rela_w,
@@ -563,7 +634,7 @@ def main():
         allowed  = allowed_icd9_from_cuis(icd9_dx_map, bag_cuis)
 
         kg_text  = build_kg_hints_text(
-            allowed, evid_raw, tok,
+            allowed, src2cuis, tok,
             kg_soft_budget=args.kg_soft_budget,
             neighbors_block=neighbors_block
         )
@@ -601,6 +672,8 @@ def main():
             "allowed_icd9": len(allowed),
             **d
         })
+
+    print("Done building prompts....")
 
     # ---------------- decoding kwargs ----------------
     gen_kwargs = build_generate_kwargs(

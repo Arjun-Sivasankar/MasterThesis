@@ -23,9 +23,10 @@ cd "$PROJECT_DIR" || { echo "Project dir not found: $PROJECT_DIR"; exit 1; }
 mkdir -p logs/textgenKGprompt runs_textgen/test_shards
 
 SCRIPT=gen/withKG/textgen_withKG_prompt.py
+echo "Running script: $SCRIPT"
 
 # Data (use your test split or full set with --test_only/--subset_n below)
-DATA_PKL=$PROJECT_DIR/dataset/merged_icd9.pkl
+DATA_PKL=$PROJECT_DIR/dataset/icd9/test_df.pkl
 
 # ICDMapper FAISS/index dir
 INDEX_DIR=$PROJECT_DIR/icd_index_v9
@@ -62,6 +63,8 @@ TOTAL_INPUT_BUDGET=3072
 ASSISTANT_RESERVE=128
 NOTES_SOFT_BUDGET=2307   # ~p95 split for notes
 KG_SOFT_BUDGET=637       # ~p95 split for KG block
+
+echo "[INFO] Using budgets - Total: $TOTAL_INPUT_BUDGET, Assistant reserve: $ASSISTANT_RESERVE, Notes soft: $NOTES_SOFT_BUDGET, KG soft: $KG_SOFT_BUDGET"
 
 # 4) Decoding
 DECODING=greedy
