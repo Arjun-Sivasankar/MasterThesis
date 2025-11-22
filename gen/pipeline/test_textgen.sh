@@ -34,7 +34,10 @@ export NCCL_DEBUG=INFO
 SCRIPT=gen/pipeline/test_textgen.py
 DATA_PKL=/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/dataset/merged_icd9.pkl
 ICD_INDEX=./gen/TextGen/icd_index_v9
-BASE_LLM=meta-llama/Llama-3.2-1B-Instruct
+# BASE_LLM=meta-llama/Llama-3.2-1B-Instruct
+BASE_LLM=models/Llama-3.1-8B-Instruct
+echo "[INFO] Using base LLM: ${BASE_LLM}"
+
 # ADAPTER_DIR=/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/runs/runs_textgen/checkpoints/checkpoint-11694
 ADAPTER_DIR=/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/runs_textgen/adapter_v1
 # TMP_DIR=/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/runs/runs_textgen/checkpoints/checkpoint-11694/test_shards
@@ -61,6 +64,12 @@ USE_BF16=1           # 1 to request bf16 if GPU allows it
 TOP_CODES=/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/icd9_analysis_improved/top_50_codes.csv
 BOT_CODES=/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/icd9_analysis_improved/bottom_50_codes.csv
 TOP_PARENTS=/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/icd9_analysis_improved/top_50_category_levels.csv
+
+## Mapper configs:
+# original weights: w_cos=0.6, w_fuz=0.4
+# new weights:
+w_cos=1.0
+w_fuz=0.0
 
 ### 6) Pick one launch mode
 
@@ -93,6 +102,8 @@ if true ; then
     --top_codes_csv "${TOP_CODES}" \
     --bottom_codes_csv "${BOT_CODES}" \
     --top_parent_csv "${TOP_PARENTS}" \
+    --w_cos ${w_cos} \
+    --w_fuz ${w_fuz} \
     $( [[ "${USE_BF16}" == "1" ]] && echo --use_bf16 )
 fi
 
