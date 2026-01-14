@@ -8,6 +8,8 @@
 #SBATCH --time=24:00:00
 #SBATCH --output=logs/Textgen-withKG-withRAG/test_textgen_rag_%j.out
 
+set -e
+
 ### ============================================================================
 ### SLURM SETTINGS
 ### ============================================================================
@@ -35,91 +37,89 @@ SCRIPT=gen/withKG/test_textgen_ragKG.py
 echo "[INFO] Testing Script: ${SCRIPT}"
 
 ### ============================================================================
-### 5) CONFIGURATION
+### CONFIGURATION
 ### ============================================================================
 
-# Choose which experiment to test
-# MODE="rag_unweighted"
-MODE="baseline"
+# MODE: "rag_unweighted", "rag_weighted"
+MODE="rag_unweighted"
 # MODE="rag_weighted"
 
-echo "[INFO] Testing MODE: ${MODE}"
+# Path config for RAG modes
+H1=true
+H2=false
+COMBINED=false
+
+alpha=0.3  # For weighted RAG
 
 # Model selection
+BASE_LLM=meta-llama/Llama-3.2-1B-Instruct
 # BASE_LLM=models/Llama-3.1-8B-Instruct
-# BASE_LLM=meta-llama/Llama-3.2-1B-Instruct
-BASE_LLM=models/Meditron3-8B
-echo "[INFO] Using base LLM: ${BASE_LLM}"
+# BASE_LLM=models/Meditron3-8B
 
 if [ "$BASE_LLM" = "models/Llama-3.1-8B-Instruct" ]; then
-    echo "[INFO] Using Llama-3.1-8B model"
     LLM="llama3.1-8B"
 elif [ "$BASE_LLM" = "meta-llama/Llama-3.2-1B-Instruct" ]; then
-    echo "[INFO] Using Llama-3.2-1B model"
     LLM="llama3.2-1B"
 elif [ "$BASE_LLM" = "models/Meditron3-8B" ]; then
-    echo "[INFO] Using Meditron3-8B model"
     LLM="Meditron3-8B"
 else
-    echo "[WARNING] Base LLM is not configured"
+    LLM="unknown"
 fi
 
 EPOCHS=10
 
-# ✓ SapBERT Mapper paths (REQUIRED - same as baseline)
-ICD_INDEX=./gen/TextGen/icd_index_v9
+# SapBERT Mapper paths
+ICD_INDEX=gen/pipeline/icd_index_v9
 ENCODER_MODEL=cambridgeltl/SapBERT-from-PubMedBERT-fulltext
 
 # Subset testing
-SUBSET_SIZE=0        # Quick test on 100 samples
-# SUBSET_SIZE=""       # Uncomment for full test set
+SUBSET_SIZE=0        # Set >0 for subset, 0 for full test set
 SUBSET_SEED=42
 
-# Display subset info
-if [ -n "$SUBSET_SIZE" ] && [ "$SUBSET_SIZE" != "0" ]; then
-    echo "[INFO] ⚠️  SUBSET MODE: Testing on ${SUBSET_SIZE} samples (seed=${SUBSET_SEED})"
-else
-    echo "[INFO] 📊 FULL TEST: Testing on entire test set"
-    SUBSET_SIZE=0
+# Bucket CSV paths (updated to use thesis_plots directory)
+TOP_CODES_CSV=./analysis_results/top_50_codes.csv
+BOTTOM_CODES_CSV=./analysis_results/bottom_50_codes.csv
+TOP_PARENTS_CSV=./analysis_results/top_50_category_levels.csv
+
+# Set path_config for RAG
+if [[ "$MODE" =~ ^(rag_unweighted|rag_weighted)$ ]]; then
+    if [ "$H1" = true ] && [ "$H2" = false ] && [ "$COMBINED" = false ]; then
+        path_config="h1"
+    elif [ "$H1" = false ] && [ "$H2" = true ] && [ "$COMBINED" = false ]; then
+        path_config="h2"
+    elif [ "$H1" = false ] && [ "$H2" = false ] && [ "$COMBINED" = true ]; then
+        path_config="combined"
+    else
+        echo "[ERROR] Invalid path configuration for RAG mode. Set H1, H2, or COMBINED."
+        exit 1
+    fi
 fi
 
 # Set paths based on MODE
-if [ "$MODE" = "baseline" ]; then
-    TEST_JSONL=dataset/preprocessed_rag_62k/test_rag_unweighted.jsonl
-    ADAPTER_DIR=runs_textgen_rag/${MODE}/${LLM}/baseline_adapter_${EPOCHS}
+if [ "$MODE" = "rag_unweighted" ]; then
+    TEST_JSONL=dataset/preprocessed_rag_full/map_desc/${path_config}/unweighted/test_rag_${path_config}_unweighted.jsonl
+    ADAPTER_DIR=runs_textgen_rag/${path_config}/${LLM}/rag_unweighted_adapter_${EPOCHS}
     
     if [ "$SUBSET_SIZE" -gt 0 ] 2>/dev/null; then
-        OUT_METRICS=runs_textgen_rag/${MODE}/${LLM}/baseline_test_metrics_${EPOCHS}_subset${SUBSET_SIZE}.json
-        TMP_DIR=runs_textgen_rag/${MODE}/${LLM}/baseline_test_shards_${EPOCHS}_subset${SUBSET_SIZE}
+        OUT_METRICS=runs_textgen_rag/${path_config}/${LLM}/rag_unweighted_test_metrics_${EPOCHS}_subset${SUBSET_SIZE}.json
+        TMP_DIR=runs_textgen_rag/${path_config}/${LLM}/rag_unweighted_test_shards_${EPOCHS}_subset${SUBSET_SIZE}
     else
-        OUT_METRICS=runs_textgen_rag/${MODE}/${LLM}/baseline_test_metrics_${EPOCHS}.json
-        TMP_DIR=runs_textgen_rag/${MODE}/${LLM}/baseline_test_shards_${EPOCHS}
+        OUT_METRICS=runs_textgen_rag/${path_config}/${LLM}/rag_unweighted_test_metrics_${EPOCHS}.json
+        TMP_DIR=runs_textgen_rag/${path_config}/${LLM}/rag_unweighted_test_shards_${EPOCHS}
     fi
-    
-elif [ "$MODE" = "rag_unweighted" ]; then
-    TEST_JSONL=dataset/preprocessed_rag_62k/test_rag_unweighted.jsonl
-    ADAPTER_DIR=runs_textgen_rag/${MODE}/${LLM}/rag_unweighted_adapter_${EPOCHS}
 
-    if [ "$SUBSET_SIZE" -gt 0 ] 2>/dev/null; then
-        OUT_METRICS=runs_textgen_rag/${MODE}/${LLM}/rag_unweighted_test_metrics_${EPOCHS}_subset${SUBSET_SIZE}.json
-        TMP_DIR=runs_textgen_rag/${MODE}/${LLM}/rag_unweighted_test_shards_${EPOCHS}_subset${SUBSET_SIZE}
-    else
-        OUT_METRICS=runs_textgen_rag/${MODE}/${LLM}/rag_unweighted_test_metrics_${EPOCHS}.json
-        TMP_DIR=runs_textgen_rag/${MODE}/${LLM}/rag_unweighted_test_shards_${EPOCHS}
-    fi
-    
 elif [ "$MODE" = "rag_weighted" ]; then
-    TEST_JSONL=dataset/preprocessed_rag_62k/test_rag_weighted_alpha0.3.jsonl
-    ADAPTER_DIR=runs_textgen_rag/${MODE}/${LLM}/rag_weighted_adapter_${EPOCHS}
-
-    if [ "$SUBSET_SIZE" -gt 0 ] 2>/dev/null; then
-        OUT_METRICS=runs_textgen_rag/${MODE}/${LLM}/rag_weighted_test_metrics_${EPOCHS}_subset${SUBSET_SIZE}.json
-        TMP_DIR=runs_textgen_rag/${MODE}/${LLM}/rag_weighted_test_shards_${EPOCHS}_subset${SUBSET_SIZE}
-    else
-        OUT_METRICS=runs_textgen_rag/${MODE}/${LLM}/rag_weighted_test_metrics_${EPOCHS}.json
-        TMP_DIR=runs_textgen_rag/${MODE}/${LLM}/rag_weighted_test_shards_${EPOCHS}
-    fi
+    TEST_JSONL=dataset/preprocessed_rag_full/map_desc/${path_config}/weighted_alpha${alpha}/test_rag_${path_config}_weighted_alpha${alpha}.jsonl
+    ADAPTER_DIR=runs_textgen_rag/${path_config}/${LLM}/rag_weighted_adapter_${EPOCHS}
     
+    if [ "$SUBSET_SIZE" -gt 0 ] 2>/dev/null; then
+        OUT_METRICS=runs_textgen_rag/${path_config}/${LLM}/rag_weighted_test_metrics_${EPOCHS}_subset${SUBSET_SIZE}.json
+        TMP_DIR=runs_textgen_rag/${path_config}/${LLM}/rag_weighted_test_shards_${EPOCHS}_subset${SUBSET_SIZE}
+    else
+        OUT_METRICS=runs_textgen_rag/${path_config}/${LLM}/rag_weighted_test_metrics_${EPOCHS}.json
+        TMP_DIR=runs_textgen_rag/${path_config}/${LLM}/rag_weighted_test_shards_${EPOCHS}
+    fi
+
 else
     echo "[ERROR] Unknown MODE: $MODE"
     exit 1
@@ -127,7 +127,7 @@ fi
 
 # Generation config
 DECODING=greedy
-NUM_BEAMS=1
+NUM_BEAMS=2
 GEN_MAX_NEW=128
 GEN_BS=8
 N_MAX_TERMS=12
@@ -135,25 +135,28 @@ TEMP=1.0
 TOPP=0.95
 TOPK=50
 
-# ✓ Mapper config (same as baseline)
+# Mapper config
 FAISS_ROWS=50
 TAU_COS=0.40
 TAU_FINAL=0.60
-W_COS=0.6
-W_FUZ=0.4
+W_COS=1.0
+W_FUZ=0.0
 
 PRINT_SAMPLES=5
 USE_BF16=1
 
+UPDATE_PROMPT_K=false
 ### ============================================================================
-### 6) DISPLAY CONFIGURATION
+### DISPLAY CONFIGURATION
 ### ============================================================================
 
 echo ""
 echo "=========================================================================="
 echo "TESTING CONFIGURATION"
 echo "=========================================================================="
-echo "Mode:           ${MODE}"
+echo "Mode:           RAG (with Knowledge Graph)"
+echo "Variant:        ${MODE}"
+echo "Path config:    ${path_config}"
 echo "Test data:      ${TEST_JSONL}"
 echo "Base LLM:       ${BASE_LLM}"
 echo "LLM identifier: ${LLM}"
@@ -161,11 +164,11 @@ echo "Adapter:        ${ADAPTER_DIR}"
 echo "Epochs:         ${EPOCHS}"
 echo ""
 if [ "$SUBSET_SIZE" -gt 0 ] 2>/dev/null; then
-    echo "⚠️  SUBSET MODE:"
+    echo "SUBSET MODE:"
     echo "  Samples:      ${SUBSET_SIZE}"
     echo "  Seed:         ${SUBSET_SEED}"
 else
-    echo "📊 FULL TEST SET"
+    echo "FULL TEST SET"
 fi
 echo ""
 echo "GENERATION:"
@@ -182,6 +185,11 @@ echo "  Encoder:      ${ENCODER_MODEL}"
 echo "  FAISS rows:   ${FAISS_ROWS}"
 echo "  Weights:      w_cos=${W_COS}, w_fuz=${W_FUZ}"
 echo ""
+echo "BUCKET EVALUATION:"
+echo "  Top codes:    ${TOP_CODES_CSV}"
+echo "  Bottom codes: ${BOTTOM_CODES_CSV}"
+echo "  Top parents:  ${TOP_PARENTS_CSV}"
+echo ""
 echo "OUTPUT:"
 echo "  Metrics:      ${OUT_METRICS}"
 echo "  Temp dir:     ${TMP_DIR}"
@@ -195,7 +203,7 @@ echo "==========================================================================
 echo ""
 
 ### ============================================================================
-### 7) RUN TESTING
+### RUN TESTING
 ### ============================================================================
 
 start=$(date +%s)
@@ -213,10 +221,11 @@ fi
 # Check if adapter exists
 if [ ! -d "${ADAPTER_DIR}" ]; then
     echo "[ERROR] Adapter directory not found: ${ADAPTER_DIR}"
+    echo "[INFO] Please run train_textgen_ragKG.sh first"
     exit 1
 fi
 
-# ✓ Check if ICD index exists
+# Check if ICD index exists
 if [ ! -d "${ICD_INDEX}" ]; then
     echo "[ERROR] ICD index directory not found: ${ICD_INDEX}"
     exit 1
@@ -229,10 +238,9 @@ mkdir -p "${TMP_DIR}"
 echo "[INFO] Launching testing..."
 echo ""
 
-# Single GPU testing
 export CUDA_VISIBLE_DEVICES=0
+export MODE=${MODE}
 
-# ✓ Build command with SapBERT mapper arguments
 CMD="python ${SCRIPT} \
   --test_jsonl \"${TEST_JSONL}\" \
   --base_model \"${BASE_LLM}\" \
@@ -255,22 +263,26 @@ CMD="python ${SCRIPT} \
   --w_fuz ${W_FUZ} \
   --print_samples ${PRINT_SAMPLES} \
   --tmp_dir \"${TMP_DIR}\" \
-  --out_metrics \"${OUT_METRICS}\""
+  --out_metrics \"${OUT_METRICS}\" \
+  --top_codes_csv \"${TOP_CODES_CSV}\" \
+  --bottom_codes_csv \"${BOTTOM_CODES_CSV}\" \
+  --top_parent_csv \"${TOP_PARENTS_CSV}\""
 
-# Add subset flag only if SUBSET_SIZE > 0
 if [ "$SUBSET_SIZE" -gt 0 ] 2>/dev/null; then
     CMD="${CMD} --subset_size ${SUBSET_SIZE} --subset_seed ${SUBSET_SEED}"
 fi
 
-# Add bf16 flag if enabled
 if [[ "${USE_BF16}" == "1" ]]; then
     CMD="${CMD} --use_bf16"
+fi
+
+if [ "${UPDATE_PROMPT_K}" = true ]; then
+    CMD="${CMD} --update_prompt_k"
 fi
 
 echo "[INFO] Command: ${CMD}"
 echo ""
 
-# Execute
 eval ${CMD}
 
 status=$?
@@ -289,17 +301,23 @@ echo "==========================================================================
 
 if [ $status -eq 0 ]; then
     echo ""
-    echo "✅ [SUCCESS] Testing completed successfully!"
+    echo " [SUCCESS] Testing completed successfully!"
     echo ""
-    echo "📊 Results saved to:"
+    echo " Results saved to:"
     echo "  Metrics: ${OUT_METRICS}"
+    echo "  Buckets: $(dirname ${OUT_METRICS})/test_metrics_buckets.json"
+    echo "  Per-label tables:"
+    echo "    - $(dirname ${OUT_METRICS})/per_label_FULL.csv"
+    echo "    - $(dirname ${OUT_METRICS})/per_label_TOP_50_CODES.csv"
+    echo "    - $(dirname ${OUT_METRICS})/per_label_BOTTOM_50_CODES.csv"
+    echo "    - $(dirname ${OUT_METRICS})/per_label_TOP_50_PARENTS.csv"
     echo "  Shards:  ${TMP_DIR}"
     echo ""
 else
     echo ""
-    echo "❌ [ERROR] Testing failed with exit code: ${status}"
+    echo " [ERROR] Testing failed with exit code: ${status}"
     echo ""
-    echo "🔍 Check the log file for details:"
+    echo " Check the log file for details:"
     echo "   logs/Textgen-withKG-withRAG/test_textgen_rag_${SLURM_JOB_ID}.out"
     echo ""
 fi

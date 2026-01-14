@@ -206,6 +206,10 @@ def build_textgen_prompt_budgeted(row: pd.Series, tok, max_len: int,
     kept_chars = best_mid
     return best_prompt, {"prompt_tokens": best_len, "notes_kept_chars": kept_chars, "notes_trimmed": len(notes_full)-kept_chars}
 
+def clean_dataframe(df: pd.DataFrame) -> pd.DataFrame:
+    df_cleaned = df.dropna(subset=TEXT_COLS_SAFE).copy()
+    return df_cleaned
+
 # ------------------ datasets ------------------
 class SFTTextGenDataset(Dataset):
     def __init__(self, df: pd.DataFrame, tokenizer,
