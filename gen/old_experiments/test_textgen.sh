@@ -8,16 +8,22 @@
 #SBATCH --time=24:00:00
 #SBATCH --output=logs/Textgen/test_textgen_%j.out
 
+# Paths: export PROJECT_ROOT, DATA_ROOT and VENV_DIR, or rely on these defaults
+# (run from the repository root).
+PROJECT_ROOT=${PROJECT_ROOT:-$(pwd)}
+DATA_ROOT=${DATA_ROOT:-$(dirname "$PROJECT_ROOT")}
+VENV_DIR=${VENV_DIR:-$PROJECT_ROOT/.venv}
+
 ### 1) Modules
 module purge
 module load release/24.04 GCCcore/11.3.0
 module load Python/3.10.4
 
 ### 2) Project dir
-cd /data/horse/ws/arsi805e-finetune/Thesis/MasterThesis || { echo "Project dir not found"; exit 1; }
+cd ${PROJECT_ROOT} || { echo "Project dir not found"; exit 1; }
 
 ### 3) Virtualenv
-source /data/horse/ws/arsi805e-venv/venvs/finetune/bin/activate
+source ${VENV_DIR}/bin/activate
 echo "[INFO] Virtual env: $VIRTUAL_ENV"
 
 ### 4) HPC / Torch runtime
@@ -32,37 +38,37 @@ export NCCL_DEBUG=INFO
 ### 5) Paths & args (edit as needed)
 # SCRIPT=gen/TextGen/test_textgen.py
 SCRIPT=gen/pipeline/test_textgen.py
-# DATA_PKL=/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/dataset/merged_icd9.pkl
-DATA_PKL=/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/dataset/final_data/test_df.pkl
+# DATA_PKL=${PROJECT_ROOT}/dataset/merged_icd9.pkl
+DATA_PKL=${PROJECT_ROOT}/dataset/final_data/test_df.pkl
 ICD_INDEX=./gen/TextGen/icd_index_v9
 # BASE_LLM=meta-llama/Llama-3.2-1B-Instruct
 # BASE_LLM=models/Llama-3.1-8B-Instruct
 # echo "[INFO] Using base LLM: ${BASE_LLM}"
 
 # BASE_LLM=meta-llama/Llama-3.2-1B-Instruct
-BASE_LLM=/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/models/Llama-3.1-8B-Instruct
-# BASE_LLM=/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/models/Meditron3-8B
+BASE_LLM=${PROJECT_ROOT}/models/Llama-3.1-8B-Instruct
+# BASE_LLM=${PROJECT_ROOT}/models/Meditron3-8B
 echo "[INFO] Using base LLM: ${BASE_LLM}"
 
 if [ ${BASE_LLM} == "meta-llama/Llama-3.2-1B-Instruct" ]; then
     ADAPTER_DIR=runs_textgen/llama3.2-1B/adapter_v1
-    TMP_DIR=/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/runs_textgen/llama3.2-1B/adapter_v1/test_shards
-    OUT_METRICS=/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/runs_textgen/llama3.2-1B/adapter_v1/test_metrics.json
-elif [ ${BASE_LLM} == "/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/models/Llama-3.1-8B-Instruct" ]; then
+    TMP_DIR=${PROJECT_ROOT}/runs_textgen/llama3.2-1B/adapter_v1/test_shards
+    OUT_METRICS=${PROJECT_ROOT}/runs_textgen/llama3.2-1B/adapter_v1/test_metrics.json
+elif [ ${BASE_LLM} == "${PROJECT_ROOT}/models/Llama-3.1-8B-Instruct" ]; then
     ADAPTER_DIR=runs_textgen/llama3.1-8B/adapter_v1
-    TMP_DIR=/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/runs_textgen/llama3.1-8B/adapter_v1/test_shards
-    OUT_METRICS=/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/runs_textgen/llama3.1-8B/adapter_v1/test_metrics.json
+    TMP_DIR=${PROJECT_ROOT}/runs_textgen/llama3.1-8B/adapter_v1/test_shards
+    OUT_METRICS=${PROJECT_ROOT}/runs_textgen/llama3.1-8B/adapter_v1/test_metrics.json
 else
     ADAPTER_DIR=runs_textgen/meditron3-8B/adapter_v1
-    TMP_DIR=/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/runs_textgen/meditron3-8B/adapter_v1/test_shards
-    OUT_METRICS=/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/runs_textgen/meditron3-8B/adapter_v1/test_metrics.json
+    TMP_DIR=${PROJECT_ROOT}/runs_textgen/meditron3-8B/adapter_v1/test_shards
+    OUT_METRICS=${PROJECT_ROOT}/runs_textgen/meditron3-8B/adapter_v1/test_metrics.json
 fi
 
-# ADAPTER_DIR=/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/runs/runs_textgen/checkpoints/checkpoint-11694
-# ADAPTER_DIR=/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/runs_textgen/adapter_v1
-# # TMP_DIR=/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/runs/runs_textgen/checkpoints/checkpoint-11694/test_shards
-# TMP_DIR=/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/runs_textgen/adapter_v1/test_shards
-# OUT_METRICS=/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/runs_textgen/adapter_v1/test_metrics.json
+# ADAPTER_DIR=${PROJECT_ROOT}/runs/runs_textgen/checkpoints/checkpoint-11694
+# ADAPTER_DIR=${PROJECT_ROOT}/runs_textgen/adapter_v1
+# # TMP_DIR=${PROJECT_ROOT}/runs/runs_textgen/checkpoints/checkpoint-11694/test_shards
+# TMP_DIR=${PROJECT_ROOT}/runs_textgen/adapter_v1/test_shards
+# OUT_METRICS=${PROJECT_ROOT}/runs_textgen/adapter_v1/test_metrics.json
 
 # Decoding config
 DECODING=greedy      # greedy | beam | sample
@@ -81,9 +87,9 @@ HEAD_K=0             # only used if LABELS_SPACE=head
 PRINT_SAMPLES=5
 USE_BF16=1           # 1 to request bf16 if GPU allows it
 
-TOP_CODES=/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/icd9_analysis_improved/top_50_codes.csv
-BOT_CODES=/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/icd9_analysis_improved/bottom_50_codes.csv
-TOP_PARENTS=/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/icd9_analysis_improved/top_50_category_levels.csv
+TOP_CODES=${PROJECT_ROOT}/icd9_analysis_improved/top_50_codes.csv
+BOT_CODES=${PROJECT_ROOT}/icd9_analysis_improved/bottom_50_codes.csv
+TOP_PARENTS=${PROJECT_ROOT}/icd9_analysis_improved/top_50_category_levels.csv
 
 ## Mapper configs:
 # original weights: w_cos=0.6, w_fuz=0.4

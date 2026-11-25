@@ -16,6 +16,10 @@ import torch.nn.functional as F
 import time
 from datetime import timedelta
 from typing import Dict, List, Tuple, Set, Optional, Union
+# Paths: set PROJECT_ROOT and DATA_ROOT in the environment to override.
+import os as _os
+PROJECT_ROOT = _os.environ.get("PROJECT_ROOT", _os.path.abspath(_os.path.join(_os.path.dirname(__file__), *['..'] * 1)))
+DATA_ROOT = _os.environ.get("DATA_ROOT", _os.path.dirname(PROJECT_ROOT))
 
 
 class MIMICPreprocessor:
@@ -36,7 +40,7 @@ class MIMICPreprocessor:
         """
         self.data_path = base_path
         self.icd10 = use_icd10
-        self.gamenet_path = gamenet_path or "/data/horse/ws/arsi805e-finetune/Thesis/GAMENet"
+        self.gamenet_path = gamenet_path or f"{DATA_ROOT}/GAMENet"
         self.verbose = verbose
         self.timing_stats = {}  # Store timing statistics for each step
         
@@ -699,7 +703,7 @@ def main():
     parser.add_argument('--output_dir', type=str, default='./dataset',
                         help='Output directory for processed data')
     parser.add_argument('--gamenet_path', type=str, 
-                        default='/data/horse/ws/arsi805e-finetune/Thesis/GAMENet',
+                        default=f'{DATA_ROOT}/GAMENet',
                         help='Path to GAMENet repo with drug mappings')
     
     args = parser.parse_args()

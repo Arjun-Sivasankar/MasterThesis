@@ -8,16 +8,22 @@
 #SBATCH --time=24:00:00
 #SBATCH --output=logs/train_textgen_%j.out
 
+# Paths: export PROJECT_ROOT, DATA_ROOT and VENV_DIR, or rely on these defaults
+# (run from the repository root).
+PROJECT_ROOT=${PROJECT_ROOT:-$(pwd)}
+DATA_ROOT=${DATA_ROOT:-$(dirname "$PROJECT_ROOT")}
+VENV_DIR=${VENV_DIR:-$PROJECT_ROOT/.venv}
+
 ### 1) Modules
 module purge
 module load release/24.04 GCCcore/11.3.0
 module load Python/3.10.4
 
 ### 2) Project dir
-cd /data/horse/ws/arsi805e-finetune/Thesis/MasterThesis || { echo "Project dir not found"; exit 1; }
+cd ${PROJECT_ROOT} || { echo "Project dir not found"; exit 1; }
 
 ### 3) Virtualenv
-source /data/horse/ws/arsi805e-venv/venvs/finetune/bin/activate
+source ${VENV_DIR}/bin/activate
 echo "[INFO] Virtual env: $VIRTUAL_ENV"
 
 ### 4) HPC / Torch runtime
@@ -39,7 +45,7 @@ echo "[INFO] Using $GPUS GPUs for training"
 SCRIPT=gen/TextGen/train_textgen.py
 
 ### 5) Paths & args (edit as needed)
-DATA_PKL=/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/dataset/merged_icd9.pkl
+DATA_PKL=${PROJECT_ROOT}/dataset/merged_icd9.pkl
 ICD_INDEX=./gen/TextGen/icd_index_v9
 BASE_LLM=meta-llama/Llama-3.2-1B-Instruct
 OUT_DIR=runs_textgen/checkpoints

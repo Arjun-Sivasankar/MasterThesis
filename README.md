@@ -1,181 +1,89 @@
-<!-- 1. For Data: 
-- Download MIMIC IV data - hosp and note
-- Download GameNet repo
+# Multimodal EHR-based Diagnosis Prediction via Knowledge Graph & Neuro-Symbolic Reasoning
 
-2. For KG:
-- Download UMLS/2025AA/META/MRCONSO.RRF
-- Download UMLS/2025AA/META/MRREL.RRF
-- Download UMLS/2025AA/META/MRSTY.RRF
-- Download LOINC concept map from : https://pages.doit.wisc.edu/JLMARTIN22/mimic-code/-/tree/lab_results/mimic-iv/concepts/concept_map
-- Download other files for KG (mention.....)
+Master's thesis code: fine-tuned LLMs predict ICD-9-CM diagnosis codes from MIMIC-IV hospital records, and paths retrieved from a UMLS knowledge graph are added to the prompt. Generating diagnosis text and grounding it to codes beats generating codes directly by about +0.20 micro-F1, and knowledge-graph augmentation lifts Llama-3.1-8B from 0.459 to 0.503 micro-F1 (+9.7%), with the largest gains on rare codes.
 
-3. Run analysis for insights and bucket eval csv's:
-- run scripts/analysis.sh
+M.Sc. Computational Modeling and Simulation, TU Dresden, Faculty of Computer Science, ScaDS.AI. Thesis grade 1.3. Referees: Prof. Dr. Michael Färber, Prof. Dr. Simon Razniewski. Supervisor: M.Sc. Zhan Qu. Full report: [MT-Report](https://github.com/Arjun-Sivasankar/MT-Report).
 
-4. To Build KG:
-- run generate_umls_mappings.py -> creates mappings dir with cui_to_icd9_EXACT.json for KG building
-- run buildKG.sh to get KG related files
-- run canonicalize_rel.py -> kg_edges_canon.csv
-- run graph_from_canon_edges.py -> builds medical_knowledge_graph2.pkl from kg_edges_canon.csv
+## Results
 
-5. Train Codegen:
-- confugure LLM to be finetuned in the slurm script file
-- run ./gen/train_codegen.sh (runs gen/train_codegen.py) -> runs_gen/<timestamp_id>
+| Comparison | Result |
+|---|---|
+| TextGen (generate diagnosis text, then ground to codes) vs CodeGen (generate codes directly) | TextGen ahead by about +0.20 micro-F1 |
+| KG-augmented fine-tuning vs plain fine-tuning, Llama-3.1-8B, Task 1 | micro-F1 0.459 to 0.503 (+9.7%) |
+| KG augmentation on the 50 rarest codes (Tail-50 F1) | +26% to +46% |
+| KG augmentation on Task 2 (next-visit prediction) | marginal, best +1.7% |
 
-6. Test Codegen:
-- run test_codegen.sh (runs gen/test_codegen.py) -> configure the adapter to be used based on training
-(Test trained version and base model as well)
+Tasks:
 
-7. Semantic Mapper (ICD Mapper)
-- run gen/pipeline/build_icd_index.sh -> builds ICD9 mapper => faiss index, embeddings etc.
+- Task 1, current-visit coding: 53,561 admissions.
+- Task 2, next-visit prediction within 12 months: 26,522 admissions from 10,740 patients.
 
-8. Train Textgen:
-- run gen/pipeline/preprocess_baseline.sh 
-- run train_textgen_baseline.sh
+Evaluation is flat, hierarchical (ICD-9 parent categories) and head/tail (frequent vs rare codes), with 3 backbones and 4 pipelines compared under a fixed top-12 retrieval budget.
 
-9. Test Textgen:
-- run test_textgen_baseline.sh
+## Pipeline
 
-10. For KG-augmented RAG based preprocessing:
-- run gen/withKG/build_medical_fact_index.sh -> builds h1 and h2 index
-- run gen/withKG/preprocess_data_rag.sh -> to build unweighted and weighted datasets in jsonl
+```mermaid
+flowchart LR
+    A[MIMIC-IV EHR] --> B[Cohort features<br/>structured events + clinical notes]
+    B --> C[UMLS knowledge graph<br/>1-hop / 2-hop path retrieval]
+    C --> D[LoRA-fine-tuned LLM<br/>Llama-3.2-1B, Llama-3.1-8B, Meditron-8B]
+    D --> E[TextGen output<br/>SapBERT + FAISS grounding]
+    E --> F[ICD-9 codes]
+```
 
-11. KG augmented Finetuning - Training:
-- run gen/withKG/train_textgen_ragKG.sh
+1. Cohorts: admissions from MIMIC-IV combine structured events (diagnoses, procedures, labs mapped to LOINC, medications) with discharge notes, split under strict leakage control.
+2. Knowledge graph: UMLS concepts and relations (MRCONSO, MRREL, MRSTY) mapped to ICD-9, built with NetworkX. For each admission, 1-hop and 2-hop paths are retrieved from the patient's concepts, with optional relation weighting, and the top 12 go into the prompt.
+3. Fine-tuning: LoRA adapters (Hugging Face PEFT) on Llama-3.2-1B, Llama-3.1-8B and Meditron-8B.
+4. Grounding: in TextGen the model writes diagnosis descriptions, which are embedded with SapBERT and matched to ICD-9 codes through a FAISS index.
 
-12. KG augmented Finetuning - Testing:
-- run gen/withKG/test_textgen_ragKG.sh
+## Training setup
 
-13. History aware:
-- run history_aware_dataset.sh -> creates dataset
-- run analysis_HA.sh -> for insights and bucket eval csv's
-- run build_medical_fact_index.sh -> creates index for HA data
-- run history_aware_create_jsonl.sh -> creates train,val,test jsonls
-- run retrieve_paths_for_history_aware_unweighted.sh -> for different splits across h1 and h2 modes => for unweighted jsonls
-- run retrieve_paths_for_history_aware_weighted.sh -> for different splits across h1 and h2 modes => for weighted jsonls
-- run history_aware_prompt_builder.sh -> creates TSV files with prompts for baseline (creates prompts folder)
-- run build_history_aware_prompts_with_kg.sh -> creates TSV files with prompts for KG-augmented modes
+- PyTorch Distributed Data Parallel, launched with `torchrun` (NCCL backend, single node, 3 NVIDIA H100 GPUs).
+- SLURM batch jobs on the TU Dresden HPC GPU cluster.
+- Hyperparameter search (`gen/hpo/`) and Weights & Biases tracking in the experiment runs.
 
-- Training: run train_textgen_history_aware.sh -> for desired mode
-- Testing: run test_textgen_history_aware.sh -> for desired mode -->
+## Repository map
 
-## Table of Contents
+| Path | Content |
+|---|---|
+| `dataset/` | MIMIC-IV cohort building: structured and note features, lab-to-LOINC mapping, merging, splits, history-aware (Task 2) dataset |
+| `KG/` | UMLS knowledge-graph construction, ICD-9/UMLS mappings, relation canonicalisation, subgraph viewer |
+| `analysis/` | Code frequency and head/tail bucket analysis for Tasks 1 and 2 |
+| `gen/pipeline/` | CodeGen and TextGen baselines: training, testing, SapBERT/FAISS ICD index |
+| `gen/withKG/` | KG-augmented retrieval (fact index, path retrieval), preprocessing, training and testing |
+| `gen/withKG/history_aware/` | Task 2 next-visit pipeline with and without KG paths |
+| `gen/hpo/` | Hyperparameter search |
+| `gen/old_experiments/` | Earlier CodeGen and TextGen experiments, kept for reference |
+| `notebooks/` | Exploration of MIMIC-IV, notes and KG building (outputs stripped) |
+| `scripts/` | SLURM launchers for analysis, training and evaluation runs |
 
-- [Data Preparation](#data-preparation)
-- [Knowledge Graph Construction](#knowledge-graph-construction)
-- [Analysis](#analysis)
-- [Codegen Model Training & Testing](#codegen-model-training--testing)
-- [Semantic Mapper (ICD Mapper)](#semantic-mapper-icd-mapper)
-- [Textgen Model Training & Testing](#textgen-model-training--testing)
-- [KG-Augmented RAG Preprocessing & Training](#kg-augmented-rag-preprocessing--training)
-- [History-Aware Pipeline](#history-aware-pipeline)
+## How to run
 
----
+Data access: MIMIC-IV (hosp and note modules) requires credentialed access through [PhysioNet](https://physionet.org/content/mimiciv/) and is not included here. UMLS (2025AA: MRCONSO.RRF, MRREL.RRF, MRSTY.RRF) needs a UMLS licence. Also needed: the [GAMENet](https://github.com/sjy1203/GAMENet) repository and the [LOINC concept map](https://pages.doit.wisc.edu/JLMARTIN22/mimic-code/-/tree/lab_results/mimic-iv/concepts/concept_map).
 
-## Data Preparation
+Paths come from environment variables (defaults in brackets):
 
-1. **Download Required Data:**
-   - [MIMIC-IV](https://physionet.org/content/mimiciv) (hosp and note files)
-   - [GameNet repository](https://github.com/sjy1203/GAMENet)
+```bash
+export PROJECT_ROOT=/path/to/MasterThesis   # [current directory]
+export DATA_ROOT=/path/to/data              # MIMIC-IV, UMLS, GAMENet [parent of PROJECT_ROOT]
+export VENV_DIR=/path/to/venv               # [PROJECT_ROOT/.venv]
+```
 
-2. **Preprocessing:**
-   - Use scripts in `dataset/` and provided shell scripts to process and merge data as needed.
-   - run `codes.sh`
-   - run `run_data_preproc_str.sh`
-   - run `run_data_preproc_unstr.sh`
-   - run `run_merged_data.sh`
-   - run `run_labtestloincmap.sh`
-   - run `run_split_data.sh`
+The shell scripts are SLURM jobs; submit them with `sbatch` from the repository root (or run them with `bash`). Model choice and run settings are set at the top of each script.
 
----
+1. Data: in `dataset/`, run `run_codes.sh`, `run_data_preproc_str.sh`, `run_data_preproc_unstr.sh`, `run_merged_data.sh`, `run_labtestloincmap.sh`, `run_split_data.sh`.
+2. Knowledge graph: `KG/generate_umls_mappings.py`, then `KG/buildKG.sh`, `KG/canonicalize_rel.py` and `KG/graph_from_canon_edges.py`.
+3. Analysis: `scripts/analysis.sh` (head/tail buckets for evaluation).
+4. CodeGen: `gen/pipeline/train_codegen.sh`, then `gen/pipeline/test_codegen.sh`.
+5. ICD index for grounding: `gen/pipeline/build_icd_index.sh`.
+6. TextGen baseline: `gen/pipeline/preprocess_baseline.sh`, `train_textgen_baseline.sh`, `test_textgen_baseline.sh`.
+7. KG-augmented TextGen: `gen/withKG/build_medical_fact_index.sh`, `preprocess_data_rag.sh`, `train_textgen_ragKG.sh`, `test_textgen_ragKG.sh`.
+8. Task 2 (history-aware): `dataset/history_aware_dataset.sh` and `scripts/analysis_HA.sh`, then in `gen/withKG/history_aware/` build the index, create the JSONL splits, retrieve weighted and unweighted paths, build prompts, and train and test with `train_textgen_history_aware.sh` and `test_textgen_history_aware.sh`.
 
-## Knowledge Graph Construction
+## Data protection
 
-1. **Download KG Resources:**
-   - UMLS files: `MRCONSO.RRF`, `MRREL.RRF`, `MRSTY.RRF` from `UMLS/2025AA/META/`
-   - LOINC concept map: [Download here](https://pages.doit.wisc.edu/JLMARTIN22/mimic-code/-/tree/lab_results/mimic-iv/concepts/concept_map)
-   - Additional KG files as required
+No MIMIC-IV data, derived files or row-level identifiers are stored in this repository. Notebook outputs are never committed: strip them before every commit, for example with [nbstripout](https://github.com/kynan/nbstripout) (`pip install nbstripout && nbstripout --install`).
 
-2. **Build the KG:**
-   - Run `generate_umls_mappings.py` to create mappings (`cui_to_icd9_EXACT.json`)
-   - Execute `buildKG.sh` to generate KG files
-   - Canonicalize relations: `canonicalize_rel.py` → `kg_edges_canon.csv`
-   - Build the graph: `graph_from_canon_edges.py` → `medical_knowledge_graph2.pkl`
+## License
 
----
-
-## Analysis
-
-- Run `scripts/analysis.sh` to generate insights and evaluation CSVs.
-
----
-
-## Codegen Model Training & Testing
-
-1. **Training:**
-   - Configure the LLM in the SLURM script
-   - Run `./gen/train_codegen.sh` (calls `gen/train_codegen.py`)
-   - Outputs to `runs_gen/<timestamp_id>`
-
-2. **Testing:**
-   - Run `test_codegen.sh` (calls `gen/test_codegen.py`)
-   - Configure model as needed for trained or base eval (uncomment base_llm)
-
----
-
-## Semantic Mapper (ICD Mapper)
-
-- Build the ICD9 semantic mapper index:
-  - Run `gen/pipeline/build_icd_index.sh` to create the FAISS index and embeddings
-
----
-
-## Textgen Model Training & Testing
-
-1. **Preprocessing:**
-   - Run `gen/pipeline/preprocess_baseline.sh`
-
-2. **Training:**
-   - Run `train_textgen_baseline.sh`
-
-3. **Testing:**
-   - Run `test_textgen_baseline.sh`
-
----
-
-## KG-Augmented RAG Preprocessing & Training
-
-1. **Preprocessing:**
-   - Build fact indices: `gen/withKG/build_medical_fact_index.sh`
-   - Preprocess data: `gen/withKG/preprocess_data_rag.sh` (creates unweighted/weighted datasets)
-
-2. **Training:**
-   - Run `gen/withKG/train_textgen_ragKG.sh`
-
-3. **Testing:**
-   - Run `gen/withKG/test_textgen_ragKG.sh`
-
----
-
-## History-Aware Pipeline
-
-1. **Dataset Creation:**
-   - Run `history_aware_dataset.sh`
-
-2. **Analysis:**
-   - Run `analysis_HA.sh` ==> for bucket eval csv's
-
-3. **Indexing & Preprocessing:**
-   - Build index: `build_medical_fact_index.sh`
-   - Create splits: `history_aware_create_jsonl.sh`
-   - Retrieve paths: 
-     - Unweighted: `retrieve_paths_for_history_aware_unweighted.sh`
-     - Weighted: `retrieve_paths_for_history_aware_weighted.sh`
-
-4. **Prompt Building:**
-   - Baseline prompts: `history_aware_prompt_builder.sh` (outputs to `prompts/`)
-   - KG-augmented prompts: `build_history_aware_prompts_with_kg.sh`
-
-5. **Training & Testing:**
-   - Train: `train_textgen_history_aware.sh`
-   - Test: `test_textgen_history_aware.sh`
+MIT, see [LICENSE](LICENSE). MIMIC-IV and UMLS remain under their own data use agreements.

@@ -15,9 +15,13 @@ from typing import Dict, Tuple
 import pandas as pd
 from tqdm import tqdm
 from transformers import AutoTokenizer
+# Paths: set PROJECT_ROOT and DATA_ROOT in the environment to override.
+import os as _os
+PROJECT_ROOT = _os.environ.get("PROJECT_ROOT", _os.path.abspath(_os.path.join(_os.path.dirname(__file__), *['..'] * 2)))
+DATA_ROOT = _os.environ.get("DATA_ROOT", _os.path.dirname(PROJECT_ROOT))
 
 # Import utilities
-sys.path.insert(0, '/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/gen/pipeline/')
+sys.path.insert(0, f'{PROJECT_ROOT}/gen/pipeline/')
 
 from common_textgen_util import (
     to_list,

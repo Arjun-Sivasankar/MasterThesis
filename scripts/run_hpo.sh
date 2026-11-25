@@ -8,16 +8,22 @@
 #SBATCH --time=96:00:00                # Max walltime
 #SBATCH --output=logs/hpo/%j.out       # stdout+stderr log
 
+# Paths: export PROJECT_ROOT, DATA_ROOT and VENV_DIR, or rely on these defaults
+# (run from the repository root).
+PROJECT_ROOT=${PROJECT_ROOT:-$(pwd)}
+DATA_ROOT=${DATA_ROOT:-$(dirname "$PROJECT_ROOT")}
+VENV_DIR=${VENV_DIR:-$PROJECT_ROOT/.venv}
+
 # --- 1) Load modules ---
 module purge
 module load release/24.04 GCCcore/11.3.0
 module load Python/3.10.4
 
 # --- 2) Move to project directory ---
-cd /data/horse/ws/arsi805e-finetune/Thesis/MasterThesis || { echo "Project dir not found"; exit 1; }
+cd ${PROJECT_ROOT} || { echo "Project dir not found"; exit 1; }
 
 # --- 3) Activate virtual environment ---
-source /data/horse/ws/arsi805e-venv/venvs/finetune/bin/activate
+source ${VENV_DIR}/bin/activate
 echo "[INFO] Virtual env loaded: $VIRTUAL_ENV"
 
 # --- 4) PyTorch HPC settings ---
@@ -39,10 +45,10 @@ GPUS=${SLURM_GPUS_ON_NODE:-2}
 echo "[INFO] Using $GPUS GPUs"
 
 srun torchrun --standalone --nproc_per_node=${GPUS} gen/hpo/finetune_hpo.py \
-  --train_pickle /data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/dataset/gen_data/train_df.pkl \
-  --val_pickle /data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/dataset/gen_data/val_df.pkl \
-  --test_pickle /data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/dataset/gen_data/test_df.pkl \
-  --icd9_pickle /data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/dataset/codes/icd9.pkl \
+  --train_pickle ${PROJECT_ROOT}/dataset/gen_data/train_df.pkl \
+  --val_pickle ${PROJECT_ROOT}/dataset/gen_data/val_df.pkl \
+  --test_pickle ${PROJECT_ROOT}/dataset/gen_data/test_df.pkl \
+  --icd9_pickle ${PROJECT_ROOT}/dataset/codes/icd9.pkl \
   --train_size 10000 \
   --n_trials 15 \
   --output_dir runs_hpo/llama_train_10k \

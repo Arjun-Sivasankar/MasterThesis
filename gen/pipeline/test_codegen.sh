@@ -8,17 +8,23 @@
 #SBATCH --time=10:00:00
 #SBATCH --output=logs/CodeGen-DDP/test_codegen_%j.out
 
+# Paths: export PROJECT_ROOT, DATA_ROOT and VENV_DIR, or rely on these defaults
+# (run from the repository root).
+PROJECT_ROOT=${PROJECT_ROOT:-$(pwd)}
+DATA_ROOT=${DATA_ROOT:-$(dirname "$PROJECT_ROOT")}
+VENV_DIR=${VENV_DIR:-$PROJECT_ROOT/.venv}
+
 ### 1) Modules
 module purge
 module load release/24.04 GCCcore/11.3.0
 module load Python/3.10.4
 
 ### 2) Project dir
-PROJECT_DIR=/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis
+PROJECT_DIR=${PROJECT_ROOT}
 cd "${PROJECT_DIR}" || { echo "Project dir not found: ${PROJECT_DIR}"; exit 1; }
 
 ### 3) Virtualenv
-source /data/horse/ws/arsi805e-venv/venvs/finetune/bin/activate
+source ${VENV_DIR}/bin/activate
 echo "[INFO] Virtual env: $VIRTUAL_ENV"
 
 ### 4) Runtime envs
@@ -49,8 +55,8 @@ TEST_PKL=./dataset/final_data/test_df.pkl
 
 # Model selection
 # LLAMA_MODEL=meta-llama/Llama-3.2-1B-Instruct
-# LLAMA_MODEL=/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/models/Llama-3.1-8B-Instruct
-LLAMA_MODEL=/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/models/Meditron3-8B
+# LLAMA_MODEL=${PROJECT_ROOT}/models/Llama-3.1-8B-Instruct
+LLAMA_MODEL=${PROJECT_ROOT}/models/Meditron3-8B
 
 if [[ "$LLAMA_MODEL" == *"Llama-3.1-8B"* ]]; then
     LLM="llama3.1-8B"

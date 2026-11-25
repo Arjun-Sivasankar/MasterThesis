@@ -8,16 +8,22 @@
 #SBATCH --time=24:00:00
 #SBATCH --output=logs/Textgen/train_textgen_%j.out
 
+# Paths: export PROJECT_ROOT, DATA_ROOT and VENV_DIR, or rely on these defaults
+# (run from the repository root).
+PROJECT_ROOT=${PROJECT_ROOT:-$(pwd)}
+DATA_ROOT=${DATA_ROOT:-$(dirname "$PROJECT_ROOT")}
+VENV_DIR=${VENV_DIR:-$PROJECT_ROOT/.venv}
+
 ### 1) Modules
 module purge
 module load release/24.04 GCCcore/11.3.0
 module load Python/3.10.4
 
 ### 2) Project dir
-cd /data/horse/ws/arsi805e-finetune/Thesis/MasterThesis || { echo "Project dir not found"; exit 1; }
+cd ${PROJECT_ROOT} || { echo "Project dir not found"; exit 1; }
 
 ### 3) Virtualenv
-source /data/horse/ws/arsi805e-venv/venvs/finetune/bin/activate
+source ${VENV_DIR}/bin/activate
 echo "[INFO] Virtual env: $VIRTUAL_ENV"
 
 ### 4) HPC / Torch runtime
@@ -39,14 +45,14 @@ echo "[INFO] Using $GPUS GPUs for training"
 SCRIPT=gen/pipeline/train_textgen.py
 
 # BASE_LLM=meta-llama/Llama-3.2-1B-Instruct
-# BASE_LLM=/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/models/Llama-3.1-8B-Instruct
-BASE_LLM=/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/models/Meditron3-8B
+# BASE_LLM=${PROJECT_ROOT}/models/Llama-3.1-8B-Instruct
+BASE_LLM=${PROJECT_ROOT}/models/Meditron3-8B
 echo "[INFO] Using base LLM: ${BASE_LLM}"
 
 if [ ${BASE_LLM} == "meta-llama/Llama-3.2-1B-Instruct" ]; then
     OUT_DIR=runs_textgen/llama3.2-1B/checkpoints
     ADAPTER_DIR=runs_textgen/llama3.2-1B/adapter_v1
-elif [ ${BASE_LLM} == "/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/models/Llama-3.1-8B-Instruct" ]; then
+elif [ ${BASE_LLM} == "${PROJECT_ROOT}/models/Llama-3.1-8B-Instruct" ]; then
     OUT_DIR=runs_textgen/llama3.1-8B/checkpoints
     ADAPTER_DIR=runs_textgen/llama3.1-8B/adapter_v1
 else
@@ -55,8 +61,8 @@ else
 fi
 
 ### 5) Paths & args (edit as needed)
-DATA_PKL=/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/dataset/merged_icd9.pkl
-# DATA_PKL=/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/dataset/final_data/train_df.pkl
+DATA_PKL=${PROJECT_ROOT}/dataset/merged_icd9.pkl
+# DATA_PKL=${PROJECT_ROOT}/dataset/final_data/train_df.pkl
 ICD_INDEX=./gen/TextGen/icd_index_v9
 # OUT_DIR=runs_textgen/${BASE_LLM}/checkpoints
 # ADAPTER_DIR=runs_textgen/${BASE_LLM}/adapter_v1

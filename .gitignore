@@ -77,3 +77,12 @@ preprocessed_data/
 preprocessed_data2/
 
 dataset/mimic_with_lab_mappings.pkl
+
+# Never commit data, outputs or notebook state
+data/
+outputs/
+.ipynb_checkpoints/
+._*
+.DS_Store
+.venv/
+*.pt

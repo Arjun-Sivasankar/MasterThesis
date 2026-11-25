@@ -7,6 +7,12 @@
 #SBATCH --mem=64G                      # RAM
 #SBATCH --time=24:00:00                # Max walltime
 #SBATCH --output=logs/ICD9_topk50_%j.out    # stdout+stderr log
+
+# Paths: export PROJECT_ROOT, DATA_ROOT and VENV_DIR, or rely on these defaults
+# (run from the repository root).
+PROJECT_ROOT=${PROJECT_ROOT:-$(pwd)}
+DATA_ROOT=${DATA_ROOT:-$(dirname "$PROJECT_ROOT")}
+VENV_DIR=${VENV_DIR:-$PROJECT_ROOT/.venv}
 ## SBATCH --output=logs/%j.out    # stdout+stderr log
 
 # --- 1) Load modules ---
@@ -15,10 +21,10 @@ module load release/24.04 GCCcore/11.3.0
 module load Python/3.10.4
 
 # --- 2) Move to project directory ---
-cd /data/horse/ws/arsi805e-finetune/Thesis/MasterThesis || { echo "Project dir not found"; exit 1; }
+cd ${PROJECT_ROOT} || { echo "Project dir not found"; exit 1; }
 
 # --- 3) Activate virtual environment ---
-source /data/horse/ws/arsi805e-venv/venvs/finetune/bin/activate
+source ${VENV_DIR}/bin/activate
 echo "[INFO] Virtual env loaded: $VIRTUAL_ENV"
 
 # --- 4) PyTorch HPC settings ---
@@ -48,10 +54,10 @@ echo "[INFO] Running script: $SCRIPT"
 
 echo "[INFO] Starting ICD-9 finetuning with top-k codes ...."
 srun torchrun --standalone --nproc_per_node=${GPUS} ${SCRIPT} \
-    --train_pickle /data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/dataset/icd9/train_df.pkl \
-    --val_pickle /data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/dataset/icd9/val_df.pkl \
-    --test_pickle /data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/dataset/icd9/test_df.pkl \
-    --icd9_pickle /data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/dataset/codes/icd9.pkl \
+    --train_pickle ${PROJECT_ROOT}/dataset/icd9/train_df.pkl \
+    --val_pickle ${PROJECT_ROOT}/dataset/icd9/val_df.pkl \
+    --test_pickle ${PROJECT_ROOT}/dataset/icd9/test_df.pkl \
+    --icd9_pickle ${PROJECT_ROOT}/dataset/codes/icd9.pkl \
     --train_size 54981 \
     --eval_sample_size 100 \
     --per_device_train_batch_size 1 \

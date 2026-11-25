@@ -8,6 +8,10 @@ from tqdm import tqdm
 import re
 import numpy as np
 from datetime import datetime
+# Paths: set PROJECT_ROOT and DATA_ROOT in the environment to override.
+import os as _os
+PROJECT_ROOT = _os.environ.get("PROJECT_ROOT", _os.path.abspath(_os.path.join(_os.path.dirname(__file__), *['..'] * 3)))
+DATA_ROOT = _os.environ.get("DATA_ROOT", _os.path.dirname(PROJECT_ROOT))
 
 # ------------------ Code Description & Formatting ------------------
 def get_code_descriptions(kg, codes: List[str]) -> Dict[str, str]:
@@ -421,7 +425,7 @@ def create_modular_jsonl(
 
 def main():
     # Paths
-    base_path = Path("/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis")
+    base_path = Path(f"{PROJECT_ROOT}")
     data_dir = base_path / "dataset/history_aware_data2"
     kg_path = base_path / "KG/kg_output4/medical_knowledge_graph2.pkl"
     output_dir = data_dir / "jsonl_output"
@@ -794,11 +798,11 @@ def create_modular_jsonl(
 
 def main():
     arg_parser = argparse.ArgumentParser(description="Convert DataFrame to modular JSONL format with history-aware context.")
-    arg_parser.add_argument("--data_dir", type=str, default="/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/dataset/history_aware_data2", help="Directory containing the dataset.")
-    arg_parser.add_argument("--kg_path", type=str, default="/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/KG/kg_output4/medical_knowledge_graph2.pkl", help="Path to the knowledge graph pickle file.")
-    arg_parser.add_argument("--output_dir", type=str, default="/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/dataset/history_aware_data2/jsonl_output_final", help="Directory to save the output JSONL files.")
-    arg_parser.add_argument("--icd9dx_path", type=str, default="/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/dataset/codes/icd9.pkl", help="Path to the ICD9 diagnosis mapping pickle file.")
-    arg_parser.add_argument("--icd9proc_path", type=str, default="/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/dataset/codes/icd9proc.pkl", help="Path to the ICD9 procedure mapping pickle file.")
+    arg_parser.add_argument("--data_dir", type=str, default=f"{PROJECT_ROOT}/dataset/history_aware_data2", help="Directory containing the dataset.")
+    arg_parser.add_argument("--kg_path", type=str, default=f"{PROJECT_ROOT}/KG/kg_output4/medical_knowledge_graph2.pkl", help="Path to the knowledge graph pickle file.")
+    arg_parser.add_argument("--output_dir", type=str, default=f"{PROJECT_ROOT}/dataset/history_aware_data2/jsonl_output_final", help="Directory to save the output JSONL files.")
+    arg_parser.add_argument("--icd9dx_path", type=str, default=f"{PROJECT_ROOT}/dataset/codes/icd9.pkl", help="Path to the ICD9 diagnosis mapping pickle file.")
+    arg_parser.add_argument("--icd9proc_path", type=str, default=f"{PROJECT_ROOT}/dataset/codes/icd9proc.pkl", help="Path to the ICD9 procedure mapping pickle file.")
     args = arg_parser.parse_args()
 
     data_dir = Path(args.data_dir)

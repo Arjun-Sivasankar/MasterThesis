@@ -8,17 +8,23 @@
 #SBATCH --time=24:00:00
 #SBATCH --output=logs/train_parent_ddp_%j.out
 
+# Paths: export PROJECT_ROOT, DATA_ROOT and VENV_DIR, or rely on these defaults
+# (run from the repository root).
+PROJECT_ROOT=${PROJECT_ROOT:-$(pwd)}
+DATA_ROOT=${DATA_ROOT:-$(dirname "$PROJECT_ROOT")}
+VENV_DIR=${VENV_DIR:-$PROJECT_ROOT/.venv}
+
 # --- 1) Modules ---
 module purge
 module load release/24.04 GCCcore/11.3.0
 module load Python/3.10.4
 
 # --- 2) Project dir ---
-PROJECT_DIR=/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis
+PROJECT_DIR=${PROJECT_ROOT}
 cd "$PROJECT_DIR" || { echo "Project dir not found: $PROJECT_DIR"; exit 1; }
 
 # --- 3) Venv ---
-source /data/horse/ws/arsi805e-venv/venvs/finetune/bin/activate
+source ${VENV_DIR}/bin/activate
 echo "[INFO] Virtual env: $VIRTUAL_ENV"
 python -V
 
@@ -43,15 +49,15 @@ SCRIPT="gen/finetune_llama_gen_ddp_parents.py"
 echo "[INFO] Script: $SCRIPT"
 
 # Common data paths
-ICD9_TRAIN=/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/dataset/icd9/train_df.pkl
-ICD9_VAL=/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/dataset/icd9/val_df.pkl
-ICD9_TEST=/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/dataset/icd9/test_df.pkl
-ICD9_ALLCODES=/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/dataset/codes/icd9.pkl
+ICD9_TRAIN=${PROJECT_ROOT}/dataset/icd9/train_df.pkl
+ICD9_VAL=${PROJECT_ROOT}/dataset/icd9/val_df.pkl
+ICD9_TEST=${PROJECT_ROOT}/dataset/icd9/test_df.pkl
+ICD9_ALLCODES=${PROJECT_ROOT}/dataset/codes/icd9.pkl
 
-ICD10_TRAIN=/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/dataset/icd10/train_df.pkl
-ICD10_VAL=/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/dataset/icd10/val_df.pkl
-ICD10_TEST=/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/dataset/icd10/test_df.pkl
-ICD10_ALLCODES=/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/dataset/codes/icd10.pkl
+ICD10_TRAIN=${PROJECT_ROOT}/dataset/icd10/train_df.pkl
+ICD10_VAL=${PROJECT_ROOT}/dataset/icd10/val_df.pkl
+ICD10_TEST=${PROJECT_ROOT}/dataset/icd10/test_df.pkl
+ICD10_ALLCODES=${PROJECT_ROOT}/dataset/codes/icd10.pkl
 
 # Your local model path (or HF Hub id if allowed)
 LLM=meta-llama/Llama-3.2-1B-Instruct

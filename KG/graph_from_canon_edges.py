@@ -11,9 +11,13 @@ import pandas as pd
 import networkx as nx
 from tqdm import tqdm
 from collections import defaultdict
+# Paths: set PROJECT_ROOT and DATA_ROOT in the environment to override.
+import os as _os
+PROJECT_ROOT = _os.environ.get("PROJECT_ROOT", _os.path.abspath(_os.path.join(_os.path.dirname(__file__), *['..'] * 1)))
+DATA_ROOT = _os.environ.get("DATA_ROOT", _os.path.dirname(PROJECT_ROOT))
 
 # Configuration
-KG_OUTPUT_DIR = '/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/KG/kg_output4'
+KG_OUTPUT_DIR = f'{PROJECT_ROOT}/KG/kg_output4'
 NODES_CSV = os.path.join(KG_OUTPUT_DIR, 'kg_nodes_aggregated.csv')  # or kg_nodes.csv
 EDGES_CANON_CSV = os.path.join(KG_OUTPUT_DIR, 'kg_edges_canon.csv')
 OUTPUT_PKL = os.path.join(KG_OUTPUT_DIR, 'medical_knowledge_graph2.pkl')

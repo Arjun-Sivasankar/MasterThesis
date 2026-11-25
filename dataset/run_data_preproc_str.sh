@@ -8,16 +8,22 @@
 #SBATCH --time=24:00:00                # Max walltime
 #SBATCH --output=logs/preprocess/struc_%j.out # stdout+stderr log
 
+# Paths: export PROJECT_ROOT, DATA_ROOT and VENV_DIR, or rely on these defaults
+# (run from the repository root).
+PROJECT_ROOT=${PROJECT_ROOT:-$(pwd)}
+DATA_ROOT=${DATA_ROOT:-$(dirname "$PROJECT_ROOT")}
+VENV_DIR=${VENV_DIR:-$PROJECT_ROOT/.venv}
+
 # --- 1) Load modules ---
 module purge
 module load release/24.04 GCCcore/11.3.0
 module load Python/3.10.4
 
 # --- 2) Move to project directory ---
-cd /data/horse/ws/arsi805e-finetune/Thesis/MasterThesis || { echo "Project dir not found"; exit 1; }
+cd ${PROJECT_ROOT} || { echo "Project dir not found"; exit 1; }
 
 # --- 3) Activate virtual environment ---
-source /data/horse/ws/arsi805e-venv/venvs/finetune/bin/activate
+source ${VENV_DIR}/bin/activate
 echo "[INFO] Virtual env loaded: $VIRTUAL_ENV"
 
 # --- 4) Create log directory if it doesn't exist ---
@@ -36,7 +42,7 @@ echo "[INFO] Starting MIMIC-IV preprocessing with ICD-9 codes..."
 start_icd9=$(date +%s)
 
 python -u dataset/dataset_str.py \
-  --data_path /data/horse/ws/arsi805e-finetune/Thesis/mimic-iv-3.1/hosp \
+  --data_path ${DATA_ROOT}/mimic-iv-3.1/hosp \
   --use_icd10 0 \
   --verbose 1 \
   --output_dir ./dataset/icd9
@@ -49,7 +55,7 @@ echo "[INFO] Starting MIMIC-IV preprocessing with ICD-10 codes..."
 start_icd10=$(date +%s)
 
 python -u dataset/dataset_str.py \
-  --data_path /data/horse/ws/arsi805e-finetune/Thesis/mimic-iv-3.1/hosp \
+  --data_path ${DATA_ROOT}/mimic-iv-3.1/hosp \
   --use_icd10 1 \
   --verbose 1 \
   --output_dir ./dataset/icd10

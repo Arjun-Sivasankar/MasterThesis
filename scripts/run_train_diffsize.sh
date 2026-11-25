@@ -7,6 +7,12 @@
 #SBATCH --mem=64G                      # RAM
 #SBATCH --time=24:00:00                # Max walltime
 #SBATCH --output=logs/train_ddp_%j.out    # stdout+stderr log
+
+# Paths: export PROJECT_ROOT, DATA_ROOT and VENV_DIR, or rely on these defaults
+# (run from the repository root).
+PROJECT_ROOT=${PROJECT_ROOT:-$(pwd)}
+DATA_ROOT=${DATA_ROOT:-$(dirname "$PROJECT_ROOT")}
+VENV_DIR=${VENV_DIR:-$PROJECT_ROOT/.venv}
 ## SBATCH --output=logs/%j.out    # stdout+stderr log
 
 # --- 1) Load modules ---
@@ -15,10 +21,10 @@ module load release/24.04 GCCcore/11.3.0
 module load Python/3.10.4
 
 # --- 2) Move to project directory ---
-cd /data/horse/ws/arsi805e-finetune/Thesis/MasterThesis || { echo "Project dir not found"; exit 1; }
+cd ${PROJECT_ROOT} || { echo "Project dir not found"; exit 1; }
 
 # --- 3) Activate virtual environment ---
-source /data/horse/ws/arsi805e-venv/venvs/finetune/bin/activate
+source ${VENV_DIR}/bin/activate
 echo "[INFO] Virtual env loaded: $VIRTUAL_ENV"
 
 # --- 4) PyTorch HPC settings ---
@@ -45,8 +51,8 @@ start=$(date +%s)
 
 echo "[INFO] Starting ICD-9 finetuning (Without Formatting) ...."
 srun torchrun --standalone --nproc_per_node=${GPUS} ${SCRIPT} \
-    --data_pickle /data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/dataset/merged_icd9.pkl \
-    --icd9_pickle /data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/dataset/codes/icd9.pkl \
+    --data_pickle ${PROJECT_ROOT}/dataset/merged_icd9.pkl \
+    --icd9_pickle ${PROJECT_ROOT}/dataset/codes/icd9.pkl \
     --use_complete_icd9 1 \
     --learning_rate 2e-4 \
     --max_len 3072 \
@@ -58,19 +64,19 @@ srun torchrun --standalone --nproc_per_node=${GPUS} ${SCRIPT} \
 
 # echo "[INFO] Starting ICD-9 finetuning..."
 # # srun torchrun --standalone --nproc_per_node=${GPUS} gen/finetune_llama_gen_difftrainsize_improved.py \
-# #     --train_pickle /data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/dataset/gen_data/train_df.pkl \
-# #     --val_pickle /data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/dataset/gen_data/val_df.pkl \
-# #     --test_pickle /data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/dataset/gen_data/test_df.pkl \
-# #     --icd9_pickle /data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/dataset/codes/icd9.pkl \
+# #     --train_pickle ${PROJECT_ROOT}/dataset/gen_data/train_df.pkl \
+# #     --val_pickle ${PROJECT_ROOT}/dataset/gen_data/val_df.pkl \
+# #     --test_pickle ${PROJECT_ROOT}/dataset/gen_data/test_df.pkl \
+# #     --icd9_pickle ${PROJECT_ROOT}/dataset/codes/icd9.pkl \
 # #     --train_size 60000 \
 # #     --eval_sample_size 100 \
 # #     --epochs 10 --learning_rate 2e-4 
 
 # srun torchrun --standalone --nproc_per_node=${GPUS} gen/finetune_llama_gen_ddp.py \
-#     --train_pickle /data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/dataset/icd9/train_df.pkl \
-#     --val_pickle /data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/dataset/icd9/val_df.pkl \
-#     --test_pickle /data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/dataset/icd9/test_df.pkl \
-#     --icd9_pickle /data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/dataset/codes/icd9.pkl \
+#     --train_pickle ${PROJECT_ROOT}/dataset/icd9/train_df.pkl \
+#     --val_pickle ${PROJECT_ROOT}/dataset/icd9/val_df.pkl \
+#     --test_pickle ${PROJECT_ROOT}/dataset/icd9/test_df.pkl \
+#     --icd9_pickle ${PROJECT_ROOT}/dataset/codes/icd9.pkl \
 #     --train_size 54981 \
 #     --eval_sample_size 100 \
 #     --per_device_train_batch_size 1 \
@@ -84,10 +90,10 @@ srun torchrun --standalone --nproc_per_node=${GPUS} ${SCRIPT} \
 # start=$(date +%s)
 
 # srun torchrun --standalone --nproc_per_node=${GPUS} gen/finetune_llama_gen_ddp_icd10.py \
-#     --train_pickle /data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/dataset/icd10/train_df.pkl \
-#     --val_pickle /data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/dataset/icd10/val_df.pkl \
-#     --test_pickle /data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/dataset/icd10/test_df.pkl \
-#     --icd10_pickle /data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/dataset/codes/icd10.pkl \
+#     --train_pickle ${PROJECT_ROOT}/dataset/icd10/train_df.pkl \
+#     --val_pickle ${PROJECT_ROOT}/dataset/icd10/val_df.pkl \
+#     --test_pickle ${PROJECT_ROOT}/dataset/icd10/test_df.pkl \
+#     --icd10_pickle ${PROJECT_ROOT}/dataset/codes/icd10.pkl \
 #     --label_col icd_code \
 #     --train_size 40000 \
 #     --eval_sample_size 100 \

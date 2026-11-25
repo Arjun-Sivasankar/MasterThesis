@@ -19,8 +19,12 @@ import torch.distributed as dist
 from transformers import AutoTokenizer, AutoModelForCausalLM
 from peft import PeftModel
 from sklearn.metrics import precision_recall_fscore_support, precision_score, recall_score, f1_score
+# Paths: set PROJECT_ROOT and DATA_ROOT in the environment to override.
+import os as _os
+PROJECT_ROOT = _os.environ.get("PROJECT_ROOT", _os.path.abspath(_os.path.join(_os.path.dirname(__file__), *['..'] * 2)))
+DATA_ROOT = _os.environ.get("DATA_ROOT", _os.path.dirname(PROJECT_ROOT))
 
-sys.path.insert(0, '/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/gen/pipeline/')
+sys.path.insert(0, f'{PROJECT_ROOT}/gen/pipeline/')
 
 from common_textgen_util import (
     log, is_main_process, world_size, local_rank,

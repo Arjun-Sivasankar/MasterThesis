@@ -35,10 +35,14 @@ from tqdm import tqdm
 import networkx as nx
 import matplotlib.pyplot as plt
 import seaborn as sns
+# Paths: set PROJECT_ROOT and DATA_ROOT in the environment to override.
+import os as _os
+PROJECT_ROOT = _os.environ.get("PROJECT_ROOT", _os.path.abspath(_os.path.join(_os.path.dirname(__file__), *['..'] * 1)))
+DATA_ROOT = _os.environ.get("DATA_ROOT", _os.path.dirname(PROJECT_ROOT))
 
 # -------------------- Configuration --------------------
-UMLS_DIR = '/data/horse/ws/arsi805e-finetune/Thesis/UMLS/2025AA/META'
-OUTPUT_DIR = '/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/KG/kg_output3'
+UMLS_DIR = f'{DATA_ROOT}/UMLS/2025AA/META'
+OUTPUT_DIR = f'{PROJECT_ROOT}/KG/kg_output3'
 TARGET_VOCABS = ['ICD9CM', 'LNC', 'ATC', 'SNOMEDCT_US']
 
 # MRCONSO columns

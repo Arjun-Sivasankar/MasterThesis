@@ -14,6 +14,10 @@ import matplotlib.pyplot as plt
 import seaborn as sns
 from collections import Counter
 from typing import List, Dict, Tuple
+# Paths: set PROJECT_ROOT and DATA_ROOT in the environment to override.
+import os as _os
+PROJECT_ROOT = _os.environ.get("PROJECT_ROOT", _os.path.abspath(_os.path.join(_os.path.dirname(__file__), *['..'] * 1)))
+DATA_ROOT = _os.environ.get("DATA_ROOT", _os.path.dirname(PROJECT_ROOT))
 
 warnings.filterwarnings('ignore')
 
@@ -33,7 +37,7 @@ plt.rcParams['savefig.bbox'] = 'tight'
 sns.set_palette("husl")
 
 # Import necessary functions from the finetuning script
-sys.path.append('/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/gen/pipeline')
+sys.path.append(f'{PROJECT_ROOT}/gen/pipeline')
 from common_textgen import (
     format_icd9, is_valid_icd9, get_icd9_parent, clean_dataframe
 )
@@ -44,7 +48,7 @@ def get_args():
     ap.add_argument("--val_pickle", default=None, help="Path to validation data pickle")
     ap.add_argument("--test_pickle", default=None, help="Path to test data pickle")
     ap.add_argument("--data_pickle", default=None, help="Path to combined data pickle")
-    ap.add_argument("--icd9_pickle", default="/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/dataset/codes/icd9.pkl",
+    ap.add_argument("--icd9_pickle", default=f"{PROJECT_ROOT}/dataset/codes/icd9.pkl",
                     help="Path to ICD-9 code reference")
     ap.add_argument("--label_col", default="icd_code", help="Column containing ICD codes")
     ap.add_argument("--output_dir", default="icd9_analysis",

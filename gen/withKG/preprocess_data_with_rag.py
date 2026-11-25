@@ -22,9 +22,13 @@ import numpy as np
 from tqdm import tqdm
 
 from transformers import AutoTokenizer
+# Paths: set PROJECT_ROOT and DATA_ROOT in the environment to override.
+import os as _os
+PROJECT_ROOT = _os.environ.get("PROJECT_ROOT", _os.path.abspath(_os.path.join(_os.path.dirname(__file__), *['..'] * 2)))
+DATA_ROOT = _os.environ.get("DATA_ROOT", _os.path.dirname(PROJECT_ROOT))
 
 # Import from common_textgen
-sys.path.insert(0, '/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/gen/withKG/')
+sys.path.insert(0, f'{PROJECT_ROOT}/gen/withKG/')
 
 from common_textgen_rag import (
     to_list,
@@ -818,9 +822,9 @@ def main():
                        required=True,
                        help="Which fact index to use")
     parser.add_argument("--h1_index_dir", 
-                       default="/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/fact_indexes/h1_index")
+                       default=f"{PROJECT_ROOT}/fact_indexes/h1_index")
     parser.add_argument("--h2_index_dir",
-                       default="/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/fact_indexes/h2_index")
+                       default=f"{PROJECT_ROOT}/fact_indexes/h2_index")
     parser.add_argument("--h1_ratio", type=float, default=0.5,
                        help="Ratio of H1 facts in combined mode (0.0-1.0)")
     

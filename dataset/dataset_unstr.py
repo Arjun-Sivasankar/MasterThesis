@@ -17,8 +17,12 @@ from sklearn import preprocessing
 
 import torch
 import torch.nn.functional as F
+# Paths: set PROJECT_ROOT and DATA_ROOT in the environment to override.
+import os as _os
+PROJECT_ROOT = _os.environ.get("PROJECT_ROOT", _os.path.abspath(_os.path.join(_os.path.dirname(__file__), *['..'] * 1)))
+DATA_ROOT = _os.environ.get("DATA_ROOT", _os.path.dirname(PROJECT_ROOT))
 
-data_path = "/data/horse/ws/arsi805e-finetune/Thesis/mimic-iv-note-deidentified-free-text-clinical-notes-2.2/note"
+data_path = f"{DATA_ROOT}/mimic-iv-note-deidentified-free-text-clinical-notes-2.2/note"
 
 discharge_detail_file = os.path.join(data_path, "discharge_detail.csv.gz")
 discharge_file = os.path.join(data_path, "discharge.csv.gz")
@@ -73,4 +77,4 @@ print(discharge_pd.shape)
 # print(radiology_pd.shape)
 
 ## save the discharge_pd
-discharge_pd.to_pickle("/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/dataset/unstructured/discharge_pd.pkl")
+discharge_pd.to_pickle(f"{PROJECT_ROOT}/dataset/unstructured/discharge_pd.pkl")

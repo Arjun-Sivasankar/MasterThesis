@@ -4,8 +4,12 @@ from tqdm import tqdm
 import argparse
 import sys
 import numpy as np
+# Paths: set PROJECT_ROOT and DATA_ROOT in the environment to override.
+import os as _os
+PROJECT_ROOT = _os.environ.get("PROJECT_ROOT", _os.path.abspath(_os.path.join(_os.path.dirname(__file__), *['..'] * 3)))
+DATA_ROOT = _os.environ.get("DATA_ROOT", _os.path.dirname(PROJECT_ROOT))
 
-sys.path.insert(0, '/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/gen/withKG/withRAG/')
+sys.path.insert(0, f'{PROJECT_ROOT}/gen/withKG/withRAG/')
 
 from retrieval_utils import (
     MedicalFactIndex,
@@ -111,7 +115,7 @@ def main():
     parser.add_argument("--k", type=int, default=50)
     args = parser.parse_args()
 
-    base_dir = Path("/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis")
+    base_dir = Path(f"{PROJECT_ROOT}")
     data_dir = base_dir / "dataset/history_aware_data4/jsonl_output_final"
 
     input_jsonl = str(data_dir / f"{args.split}_modular.jsonl")

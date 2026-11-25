@@ -3,8 +3,12 @@ from pathlib import Path
 from tqdm import tqdm
 import argparse
 import sys
+# Paths: set PROJECT_ROOT and DATA_ROOT in the environment to override.
+import os as _os
+PROJECT_ROOT = _os.environ.get("PROJECT_ROOT", _os.path.abspath(_os.path.join(_os.path.dirname(__file__), *['..'] * 3)))
+DATA_ROOT = _os.environ.get("DATA_ROOT", _os.path.dirname(PROJECT_ROOT))
 
-sys.path.insert(0, '/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/gen/withKG/')
+sys.path.insert(0, f'{PROJECT_ROOT}/gen/withKG/')
 
 from retrieval_utils import (
     MedicalFactIndex,
@@ -71,7 +75,7 @@ def main():
     parser.add_argument("--n_samples", type=int, default=None, help="Number of samples to process (for smoke test)")
     args = parser.parse_args()
 
-    base_dir = Path("/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis")
+    base_dir = Path(f"{PROJECT_ROOT}")
     data_dir = base_dir / "dataset/history_aware_data/jsonl_output_final"
     out_dir = data_dir
 

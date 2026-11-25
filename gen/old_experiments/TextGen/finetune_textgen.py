@@ -21,6 +21,10 @@ from sklearn.model_selection import train_test_split
 import faiss
 from rapidfuzz.fuzz import token_set_ratio
 from transformers import AutoTokenizer as HFTok, AutoModel as HFModel
+# Paths: set PROJECT_ROOT and DATA_ROOT in the environment to override.
+import os as _os
+PROJECT_ROOT = _os.environ.get("PROJECT_ROOT", _os.path.abspath(_os.path.join(_os.path.dirname(__file__), *['..'] * 3)))
+DATA_ROOT = _os.environ.get("DATA_ROOT", _os.path.dirname(PROJECT_ROOT))
 
 # ---------------- Env & logging ----------------
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
@@ -784,7 +788,7 @@ def main():
     ap.add_argument("--data_pickle", required=True)
     ap.add_argument("--subject_col", default="subject_id_x")
     ap.add_argument("--label_col", default="icd_code")
-    ap.add_argument("--icd9_csv", default="/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/dataset/codes/icd9.csv")
+    ap.add_argument("--icd9_csv", default=f"{PROJECT_ROOT}/dataset/codes/icd9.csv")
 
     # targets for SFT
     ap.add_argument("--target_mode", choices=["icd_titles","discharge_dx"], default="icd_titles")

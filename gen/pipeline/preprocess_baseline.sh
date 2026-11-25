@@ -8,6 +8,12 @@
 #SBATCH --time=24:00:00
 #SBATCH --output=logs/baseline_preprocessing_%j.out
 
+# Paths: export PROJECT_ROOT, DATA_ROOT and VENV_DIR, or rely on these defaults
+# (run from the repository root).
+PROJECT_ROOT=${PROJECT_ROOT:-$(pwd)}
+DATA_ROOT=${DATA_ROOT:-$(dirname "$PROJECT_ROOT")}
+VENV_DIR=${VENV_DIR:-$PROJECT_ROOT/.venv}
+
 set -e
 
 echo "========================================"
@@ -20,9 +26,9 @@ echo "========================================"
 module purge
 module load release/24.04 GCCcore/11.3.0 Python/3.10.4
 
-PROJECT_DIR=/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis
+PROJECT_DIR=${PROJECT_ROOT}
 cd "$PROJECT_DIR"
-source /data/horse/ws/arsi805e-venv/venvs/finetune/bin/activate
+source ${VENV_DIR}/bin/activate
 
 export PYTHONUNBUFFERED=1
 

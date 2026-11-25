@@ -21,6 +21,10 @@ from transformers import (
 from transformers.utils import logging as hf_logging
 from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
 import yaml
+# Paths: set PROJECT_ROOT and DATA_ROOT in the environment to override.
+import os as _os
+PROJECT_ROOT = _os.environ.get("PROJECT_ROOT", _os.path.abspath(_os.path.join(_os.path.dirname(__file__), *['..'] * 2)))
+DATA_ROOT = _os.environ.get("DATA_ROOT", _os.path.dirname(PROJECT_ROOT))
 
 # ============== Env / logging / reproducibility ==============
 os.environ.setdefault("HF_DISABLE_PROGRESS_BAR", "1")
@@ -89,7 +93,7 @@ atexit.register(_cleanup_dist)
 def get_args():
     parser = argparse.ArgumentParser()
     # Data and model config
-    parser.add_argument("--data_pickle", default="/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/dataset/merged_icd9.pkl")
+    parser.add_argument("--data_pickle", default=f"{PROJECT_ROOT}/dataset/merged_icd9.pkl")
     parser.add_argument("--run_name", default=None)
     parser.add_argument("--use_structured", type=int, default=1)
     parser.add_argument("--use_notes", type=int, default=1)

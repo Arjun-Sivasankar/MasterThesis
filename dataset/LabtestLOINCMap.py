@@ -5,6 +5,10 @@ import pickle
 import os
 import multiprocessing as mp
 from tqdm import tqdm
+# Paths: set PROJECT_ROOT and DATA_ROOT in the environment to override.
+import os as _os
+PROJECT_ROOT = _os.environ.get("PROJECT_ROOT", _os.path.abspath(_os.path.join(_os.path.dirname(__file__), *['..'] * 1)))
+DATA_ROOT = _os.environ.get("DATA_ROOT", _os.path.dirname(PROJECT_ROOT))
 
 # Set these for optimal performance
 NUM_PROCESSES = 7  # Leave one core free for system processes
@@ -26,14 +30,14 @@ vocab_map = dict(zip(lab_map['itemid (omop_source_code)'].astype(str), lab_map['
 
 # Optimized MRCONSO loading - only load what we need
 print("Loading MRCONSO (filtered to LOINC codes only)...")
-mrconso_path = '/data/horse/ws/arsi805e-finetune/Thesis/UMLS/2025AA/META/MRCONSO.RRF'
+mrconso_path = f'{DATA_ROOT}/UMLS/2025AA/META/MRCONSO.RRF'
 columns = [
     'CUI', 'LAT', 'TS', 'LUI', 'STT', 'SUI', 'ISPREF', 'AUI',
     'SAUI', 'SCUI', 'SDUI', 'SAB', 'TTY', 'CODE', 'STR', 'SRL', 'SUPPRESS', 'CVF'
 ]
 
 # Create a cache file path for faster reloading
-cache_dir = '/data/horse/ws/arsi805e-finetune/Thesis/MasterThesis/KG/cache'
+cache_dir = f'{PROJECT_ROOT}/KG/cache'
 os.makedirs(cache_dir, exist_ok=True)
 loinc_conso_cache = os.path.join(cache_dir, 'loinc_conso_cache.pkl')
 
